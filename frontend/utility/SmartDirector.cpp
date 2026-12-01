@@ -5,6 +5,7 @@
 #include <obs-frontend-api.h>
 #include <util/base.h>
 #include <util/platform.h>
+#ifdef _WIN32
 #include <util/windows/window-helpers.h>
 #include <util/windows/ComPtr.hpp>
 #include <windows.h>
@@ -13,6 +14,7 @@
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
 #include <psapi.h>
+#endif
 #include <QFileInfo>
 #include <QDebug>
 #include <QApplication>
@@ -23,65 +25,102 @@
 #include "moc_SmartDirector.cpp"
 
 namespace {
+#ifdef _WIN32
 bool WindowProcessHasAudio(DWORD processId)
 {
-	if (!processId) return false;
+	if (!processId) {
+		return false;
+	}
 	// Browsers and players can emit audio from a child process.
 	std::set<DWORD> processes{processId};
 	std::map<DWORD, DWORD> parents;
 	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
 	if (snapshot != INVALID_HANDLE_VALUE) {
-		PROCESSENTRY32W entry{}; entry.dwSize = sizeof(entry);
+		PROCESSENTRY32W entry{};
+		entry.dwSize = sizeof(entry);
 		if (Process32FirstW(snapshot, &entry)) {
-			do { parents[entry.th32ProcessID] = entry.th32ParentProcessID; }
-			while (Process32NextW(snapshot, &entry));
+			do {
+				parents[entry.th32ProcessID] = entry.th32ParentProcessID;
+			} while (Process32NextW(snapshot, &entry));
 		}
 		CloseHandle(snapshot);
 		bool changed;
 		do {
 			changed = false;
-			for (const auto &entry : parents)
-				if (processes.count(entry.second) && processes.insert(entry.first).second) changed = true;
+			for (const auto &entry : parents) {
+				if (processes.count(entry.second) && processes.insert(entry.first).second) {
+					changed = true;
+				}
+			}
 		} while (changed);
 	}
 	const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-	if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE) return false;
+	if (FAILED(initialized) && initialized != RPC_E_CHANGED_MODE) {
+		return false;
+	}
 	struct ComScope {
 		bool owns;
-		~ComScope() { if (owns) CoUninitialize(); }
+		~ComScope()
+		{
+			if (owns) {
+				CoUninitialize();
+			}
+		}
 	} scope{SUCCEEDED(initialized)};
 	ComPtr<IMMDeviceEnumerator> enumerator;
 	if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
-		__uuidof(IMMDeviceEnumerator), (void **)enumerator.Assign()))) return false;
+				    __uuidof(IMMDeviceEnumerator), (void **)enumerator.Assign()))) {
+		return false;
+	}
 	ComPtr<IMMDeviceCollection> devices;
-	if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, devices.Assign()))) return false;
+	if (FAILED(enumerator->EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE, devices.Assign()))) {
+		return false;
+	}
 	UINT deviceCount = 0;
-	if (FAILED(devices->GetCount(&deviceCount))) return false;
+	if (FAILED(devices->GetCount(&deviceCount))) {
+		return false;
+	}
 	for (UINT d = 0; d < deviceCount; ++d) {
 		ComPtr<IMMDevice> device;
 		ComPtr<IAudioSessionManager2> manager;
 		ComPtr<IAudioSessionEnumerator> sessions;
 		if (FAILED(devices->Item(d, device.Assign())) ||
 		    FAILED(device->Activate(__uuidof(IAudioSessionManager2), CLSCTX_INPROC_SERVER, nullptr,
-			(void **)manager.Assign())) || FAILED(manager->GetSessionEnumerator(sessions.Assign()))) continue;
+					    (void **)manager.Assign())) ||
+		    FAILED(manager->GetSessionEnumerator(sessions.Assign()))) {
+			continue;
+		}
 		int count = 0;
-		if (FAILED(sessions->GetCount(&count))) continue;
+		if (FAILED(sessions->GetCount(&count))) {
+			continue;
+		}
 		for (int i = 0; i < count; ++i) {
 			ComPtr<IAudioSessionControl> session;
 			ComPtr<IAudioSessionControl2> control;
 			ComPtr<IAudioMeterInformation> meter;
 			if (FAILED(sessions->GetSession(i, session.Assign())) ||
-			    FAILED(session->QueryInterface(__uuidof(IAudioSessionControl2), (void **)control.Assign()))) continue;
+			    FAILED(session->QueryInterface(__uuidof(IAudioSessionControl2),
+							   (void **)control.Assign()))) {
+				continue;
+			}
 			DWORD pid = 0;
-			if (FAILED(control->GetProcessId(&pid)) || !processes.count(pid)) continue;
-			if (FAILED(session->QueryInterface(__uuidof(IAudioMeterInformation), (void **)meter.Assign()))) continue;
+			if (FAILED(control->GetProcessId(&pid)) || !processes.count(pid)) {
+				continue;
+			}
+			if (FAILED(session->QueryInterface(__uuidof(IAudioMeterInformation),
+							   (void **)meter.Assign()))) {
+				continue;
+			}
 			float peak = 0;
 			// Windows session meters use linear amplitude (about -36 dB).
-			if (SUCCEEDED(meter->GetPeakValue(&peak)) && peak > 0.015f) return true;
+			if (SUCCEEDED(meter->GetPeakValue(&peak)) && peak > 0.015f) {
+				return true;
+			}
 		}
 	}
 	return false;
 }
+#endif
 
 struct TriggerItemSearch {
 	std::string name;
@@ -99,11 +138,12 @@ bool FindVisibleTriggerItem(obs_scene_t * /* scene */, obs_sceneitem_t *item, vo
 		search.match = obs_source_get_ref(source);
 		return false;
 	}
-	if (obs_sceneitem_is_group(item))
+	if (obs_sceneitem_is_group(item)) {
 		obs_sceneitem_group_enum_items(item, FindVisibleTriggerItem, param);
+	}
 	return search.match == nullptr;
 }
-}
+} // namespace
 
 SmartDirector &SmartDirector::Instance()
 {
@@ -135,22 +175,24 @@ void SmartDirector::SetEnabled(bool enabled)
 	}
 }
 
-void SmartDirector::SetWorkspaceConfig(const std::string &workspaceId,
-				      const std::string &baseScene,
-				      const std::map<std::string, OBSInteractiveSceneConfig> &interactiveScenes)
+void SmartDirector::SetWorkspaceConfig(const std::string &workspaceId, const std::string &baseScene,
+				       const std::map<std::string, OBSInteractiveSceneConfig> &interactiveScenes)
 {
 	const bool sameConfig = currentWorkspaceId_ == workspaceId && baseScene_ == baseScene &&
-		interactiveScenes_.size() == interactiveScenes.size() &&
-		std::equal(interactiveScenes_.begin(), interactiveScenes_.end(), interactiveScenes.begin(),
-			[](const auto &a, const auto &b) {
-				return a.first == b.first && a.second.source_name == b.second.source_name &&
-				       a.second.fallback_scene == b.second.fallback_scene &&
-				       a.second.enabled == b.second.enabled;
-			});
-	if (sameConfig) return;
+				interactiveScenes_.size() == interactiveScenes.size() &&
+				std::equal(interactiveScenes_.begin(), interactiveScenes_.end(),
+					   interactiveScenes.begin(), [](const auto &a, const auto &b) {
+						   return a.first == b.first &&
+							  a.second.source_name == b.second.source_name &&
+							  a.second.fallback_scene == b.second.fallback_scene &&
+							  a.second.enabled == b.second.enabled;
+					   });
+	if (sameConfig) {
+		return;
+	}
 	const std::string armedScene = activeInteractiveScene_;
-	const bool keepArmed = enabled_ && currentWorkspaceId_ == workspaceId && !armedScene.empty() && interactiveScenes.count(armedScene) &&
-		interactiveScenes.at(armedScene).enabled;
+	const bool keepArmed = enabled_ && currentWorkspaceId_ == workspaceId && !armedScene.empty() &&
+			       interactiveScenes.count(armedScene) && interactiveScenes.at(armedScene).enabled;
 	currentWorkspaceId_ = workspaceId;
 	baseScene_ = baseScene;
 	interactiveScenes_ = interactiveScenes;
@@ -159,15 +201,17 @@ void SmartDirector::SetWorkspaceConfig(const std::string &workspaceId,
 	sourceTracking_.clear();
 	if (keepArmed) {
 		activeInteractiveFallback_ = interactiveScenes_.at(armedScene).fallback_scene.empty()
-			? baseScene_ : interactiveScenes_.at(armedScene).fallback_scene;
+						     ? baseScene_
+						     : interactiveScenes_.at(armedScene).fallback_scene;
 		inInteractiveMode_ = false;
 		expectedSceneSwitch_.clear();
 		lastObservedScene_ = armedScene;
 		UpdateAudioMonitors();
 	} else {
 		ResetState();
-		if (enabled_)
+		if (enabled_) {
 			UpdateAudioMonitors();
+		}
 	}
 }
 
@@ -195,15 +239,16 @@ void SmartDirector::SelectScene(const std::string &logicalScene)
 	ResetState();
 	ClearAudioMonitors();
 	lastObservedScene_ = logicalScene;
-	if (!enabled_)
+	if (!enabled_) {
 		return;
+	}
 	const auto selected = interactiveScenes_.find(logicalScene);
 	if (selected != interactiveScenes_.end() && selected->second.enabled) {
 		activeInteractiveScene_ = selected->first;
-		activeInteractiveFallback_ = selected->second.fallback_scene.empty()
-			? baseScene_ : selected->second.fallback_scene;
+		activeInteractiveFallback_ = selected->second.fallback_scene.empty() ? baseScene_
+										     : selected->second.fallback_scene;
 		blog(LOG_INFO, "[SmartDirector] Armed scene '%s', trigger '%s', fallback '%s'", logicalScene.c_str(),
-			selected->second.source_name.c_str(), activeInteractiveFallback_.c_str());
+		     selected->second.source_name.c_str(), activeInteractiveFallback_.c_str());
 	}
 	UpdateAudioMonitors();
 }
@@ -254,13 +299,18 @@ void SmartDirector::UpdateAudioMonitors()
 	}
 
 	for (const auto &pair : interactiveScenes_) {
-		if (!pair.second.enabled) continue;
-		const std::string &srcName = pair.second.source_name;
-		if (srcName.empty() || audioMonitors_.find(srcName) != audioMonitors_.end())
+		if (!pair.second.enabled) {
 			continue;
+		}
+		const std::string &srcName = pair.second.source_name;
+		if (srcName.empty() || audioMonitors_.find(srcName) != audioMonitors_.end()) {
+			continue;
+		}
 
 		obs_source_t *src = ResolveTriggerSource(pair.first, srcName);
-		if (!src) continue;
+		if (!src) {
+			continue;
+		}
 		if (strcmp(obs_source_get_id(src), "window_capture") == 0) {
 			obs_data_t *settings = obs_source_get_settings(src);
 			if (!obs_data_get_bool(settings, "match_app_identity")) {
@@ -274,7 +324,7 @@ void SmartDirector::UpdateAudioMonitors()
 
 		uint32_t flags = obs_source_get_output_flags(src);
 		blog(LOG_INFO, "[SmartDirector] Resolved trigger '%s' to '%s' (audio: %s)", srcName.c_str(),
-			obs_source_get_name(src), (flags & OBS_SOURCE_AUDIO) ? "yes" : "no");
+		     obs_source_get_name(src), (flags & OBS_SOURCE_AUDIO) ? "yes" : "no");
 		if (flags & OBS_SOURCE_AUDIO) {
 			obs_volmeter_t *vm = obs_volmeter_create(OBS_FADER_LOG);
 			if (vm) {
@@ -289,31 +339,39 @@ void SmartDirector::UpdateAudioMonitors()
 	}
 }
 
-void SmartDirector::AudioCallback(void *param,
-				  const float /*magnitude*/[MAX_AUDIO_CHANNELS],
-				  const float peak[MAX_AUDIO_CHANNELS],
-				  const float /*input_peak*/[MAX_AUDIO_CHANNELS])
+void SmartDirector::AudioCallback(void *param, const float /*magnitude*/[MAX_AUDIO_CHANNELS],
+				  const float peak[MAX_AUDIO_CHANNELS], const float /*input_peak*/[MAX_AUDIO_CHANNELS])
 {
 	auto *mon = static_cast<SourceAudioMonitor *>(param);
-	if (!mon) return;
+	if (!mon) {
+		return;
+	}
 
 	float maxPeak = -std::numeric_limits<float>::infinity();
 	for (int i = 0; i < MAX_AUDIO_CHANNELS; ++i) {
-		if (peak[i] > maxPeak) maxPeak = peak[i];
+		if (peak[i] > maxPeak) {
+			maxPeak = peak[i];
+		}
 	}
 	// The meter callback supplies dB, not linear amplitudes.
 	if (maxPeak > -36.0f) {
 		mon->lastActiveMs.store(std::chrono::duration_cast<std::chrono::milliseconds>(
-			std::chrono::steady_clock::now().time_since_epoch()).count());
+						std::chrono::steady_clock::now().time_since_epoch())
+						.count());
 	}
 }
 
+#ifdef _WIN32
 bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std::string &sourceName)
 {
-	if (sourceName.empty()) return false;
+	if (sourceName.empty()) {
+		return false;
+	}
 
 	obs_source_t *src = ResolveTriggerSource(sceneName, sourceName);
-	if (!src) return false;
+	if (!src) {
+		return false;
+	}
 
 	POINT pt = {};
 	if (!GetCursorPos(&pt)) {
@@ -325,7 +383,9 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 	for (QWidget *widget : QApplication::topLevelWidgets()) {
 		auto *interaction = qobject_cast<OBSBasicInteraction *>(widget);
 		if (!interaction || !interaction->isVisible() || interaction->isMinimized() ||
-		    interaction->GetSource() != src) continue;
+		    interaction->GetSource() != src) {
+			continue;
+		}
 		const HWND window = reinterpret_cast<HWND>(interaction->winId());
 		if (hwndUnder == window || GetAncestor(hwndUnder, GA_ROOT) == window || IsChild(window, hwndUnder)) {
 			obs_source_release(src);
@@ -339,8 +399,8 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 	// while its HWND remains the same, and saved titles can be stale.
 	calldata_t hooked = {};
 	const bool hasHookInfo = strcmp(obs_source_get_id(src), "window_capture") == 0 &&
-		proc_handler_call(obs_source_get_proc_handler(src), "get_hooked", &hooked) &&
-		calldata_bool(&hooked, "hooked");
+				 proc_handler_call(obs_source_get_proc_handler(src), "get_hooked", &hooked) &&
+				 calldata_bool(&hooked, "hooked");
 
 	bool isOver = false;
 
@@ -362,7 +422,7 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 
 		QString targetTitle = win_title ? QString::fromUtf8(win_title) : "";
 		QString targetClass = win_class ? QString::fromUtf8(win_class) : "";
-		QString targetExe   = win_exe   ? QString::fromUtf8(win_exe)   : "";
+		QString targetExe = win_exe ? QString::fromUtf8(win_exe) : "";
 		if (hasHookInfo) {
 			targetTitle = QString::fromUtf8(calldata_string(&hooked, "title"));
 			targetClass = QString::fromUtf8(calldata_string(&hooked, "class"));
@@ -374,9 +434,15 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 			QString winStr = QString::fromUtf8(win_setting);
 			QStringList parts = winStr.split(':');
 			if (parts.size() >= 3) {
-				if (targetTitle.isEmpty()) targetTitle = parts[0];
-				if (targetClass.isEmpty()) targetClass = parts[1];
-				if (targetExe.isEmpty()) targetExe = parts.last();
+				if (targetTitle.isEmpty()) {
+					targetTitle = parts[0];
+				}
+				if (targetClass.isEmpty()) {
+					targetClass = parts[1];
+				}
+				if (targetExe.isEmpty()) {
+					targetExe = parts.last();
+				}
 			} else if (!parts.isEmpty() && targetExe.isEmpty()) {
 				targetExe = parts.last();
 			}
@@ -409,10 +475,10 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 			const char *c_exe = targetExe.isEmpty() ? nullptr : exeBytes.constData();
 
 			HWND found = ms_find_window_top_level(INCLUDE_MINIMIZED, (enum window_priority)priority,
-			                                      c_class, c_title, c_exe);
+							      c_class, c_title, c_exe);
 			if (!found) {
-				found = ms_find_window(INCLUDE_MINIMIZED, (enum window_priority)priority,
-				                       c_class, c_title, c_exe);
+				found = ms_find_window(INCLUDE_MINIMIZED, (enum window_priority)priority, c_class,
+						       c_title, c_exe);
 			}
 
 			// If still not found, do a precise title/exe scan among top-level windows
@@ -428,66 +494,78 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 				ctx.title = targetTitle;
 				ctx.className = targetClass;
 
-				EnumWindows([](HWND hwnd, LPARAM lParam) -> BOOL {
-					if (!IsWindowVisible(hwnd) && !IsIconic(hwnd))
-						return TRUE;
-
-					EnumContext *c = reinterpret_cast<EnumContext *>(lParam);
-					DWORD pid = 0;
-					GetWindowThreadProcessId(hwnd, &pid);
-					if (pid == 0) return TRUE;
-
-					HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-					if (!hProc) return TRUE;
-
-					wchar_t procPath[MAX_PATH] = {0};
-					DWORD sz = MAX_PATH;
-					bool matchExe = false;
-					if (QueryFullProcessImageNameW(hProc, 0, procPath, &sz)) {
-						QString p = QString::fromWCharArray(procPath);
-						if (p.endsWith(c->exe, Qt::CaseInsensitive)) {
-							matchExe = true;
-						}
-					}
-					CloseHandle(hProc);
-					if (!matchExe) return TRUE;
-
-					if (!c->className.isEmpty()) {
-						wchar_t wClass[256] = {0};
-						GetClassNameW(hwnd, wClass, 256);
-						QString cls = QString::fromWCharArray(wClass);
-						if (cls.compare(c->className, Qt::CaseInsensitive) != 0) {
+				EnumWindows(
+					[](HWND hwnd, LPARAM lParam) -> BOOL {
+						if (!IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
 							return TRUE;
 						}
-					}
 
-					wchar_t wTitle[512] = {0};
-					int tLen = GetWindowTextW(hwnd, wTitle, 512);
-					if (tLen <= 0) return TRUE;
-
-					QString title = QString::fromWCharArray(wTitle);
-					int score = 0;
-					if (!c->title.isEmpty()) {
-						if (title.compare(c->title, Qt::CaseInsensitive) == 0) {
-							score = 100;
-						} else if (title.contains(c->title, Qt::CaseInsensitive) ||
-						           c->title.contains(title, Qt::CaseInsensitive)) {
-							score = 60;
-						} else {
-							// The configured capture identifies the app; its title may change
-							// whenever the browser navigates or switches tabs.
-							score = 20;
+						EnumContext *c = reinterpret_cast<EnumContext *>(lParam);
+						DWORD pid = 0;
+						GetWindowThreadProcessId(hwnd, &pid);
+						if (pid == 0) {
+							return TRUE;
 						}
-					} else {
-						score = 10;
-					}
 
-					if (score > c->bestScore) {
-						c->bestScore = score;
-						c->bestHwnd = hwnd;
-					}
-					return (c->bestScore < 100);
-				}, reinterpret_cast<LPARAM>(&ctx));
+						HANDLE hProc =
+							OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+						if (!hProc) {
+							return TRUE;
+						}
+
+						wchar_t procPath[MAX_PATH] = {0};
+						DWORD sz = MAX_PATH;
+						bool matchExe = false;
+						if (QueryFullProcessImageNameW(hProc, 0, procPath, &sz)) {
+							QString p = QString::fromWCharArray(procPath);
+							if (p.endsWith(c->exe, Qt::CaseInsensitive)) {
+								matchExe = true;
+							}
+						}
+						CloseHandle(hProc);
+						if (!matchExe) {
+							return TRUE;
+						}
+
+						if (!c->className.isEmpty()) {
+							wchar_t wClass[256] = {0};
+							GetClassNameW(hwnd, wClass, 256);
+							QString cls = QString::fromWCharArray(wClass);
+							if (cls.compare(c->className, Qt::CaseInsensitive) != 0) {
+								return TRUE;
+							}
+						}
+
+						wchar_t wTitle[512] = {0};
+						int tLen = GetWindowTextW(hwnd, wTitle, 512);
+						if (tLen <= 0) {
+							return TRUE;
+						}
+
+						QString title = QString::fromWCharArray(wTitle);
+						int score = 0;
+						if (!c->title.isEmpty()) {
+							if (title.compare(c->title, Qt::CaseInsensitive) == 0) {
+								score = 100;
+							} else if (title.contains(c->title, Qt::CaseInsensitive) ||
+								   c->title.contains(title, Qt::CaseInsensitive)) {
+								score = 60;
+							} else {
+								// The configured capture identifies the app; its title may change
+								// whenever the browser navigates or switches tabs.
+								score = 20;
+							}
+						} else {
+							score = 10;
+						}
+
+						if (score > c->bestScore) {
+							c->bestScore = score;
+							c->bestHwnd = hwnd;
+						}
+						return (c->bestScore < 100);
+					},
+					reinterpret_cast<LPARAM>(&ctx));
 
 				found = ctx.bestHwnd;
 			}
@@ -496,10 +574,11 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 				tracking.trackedHwnd = found;
 				GetWindowThreadProcessId(found, &tracking.trackedPid);
 				blog(LOG_INFO, "[SmartDirector] Window acquired for '%s' (PID %lu)", sourceName.c_str(),
-					static_cast<unsigned long>(tracking.trackedPid));
+				     static_cast<unsigned long>(tracking.trackedPid));
 				tracking.windowWarningLogged = false;
 			} else if (!tracking.windowWarningLogged) {
-				blog(LOG_WARNING, "[SmartDirector] Selected capture window is unavailable for '%s'", sourceName.c_str());
+				blog(LOG_WARNING, "[SmartDirector] Selected capture window is unavailable for '%s'",
+				     sourceName.c_str());
 				tracking.windowWarningLogged = true;
 			}
 		}
@@ -512,23 +591,35 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 			HWND targetHwnd = tracking.trackedHwnd;
 
 			auto isTargetWindow = [&](HWND h) -> bool {
-				if (!h || !targetHwnd) return false;
-				if (h == targetHwnd) return true;
+				if (!h || !targetHwnd) {
+					return false;
+				}
+				if (h == targetHwnd) {
+					return true;
+				}
 				HWND root = GetAncestor(h, GA_ROOT);
-				if (root == targetHwnd) return true;
+				if (root == targetHwnd) {
+					return true;
+				}
 				HWND rootOwner = GetAncestor(h, GA_ROOTOWNER);
-				if (rootOwner == targetHwnd) return true;
-				if (IsChild(targetHwnd, h)) return true;
+				if (rootOwner == targetHwnd) {
+					return true;
+				}
+				if (IsChild(targetHwnd, h)) {
+					return true;
+				}
 				// Match the selected application window by class and executable.
 				// Browser titles identify tabs and are deliberately not part of this test.
 				HWND candidate = root ? root : h;
 				wchar_t className[256] = {};
 				if (GetClassNameW(candidate, className, 256) <= 0 ||
-				    QString::fromWCharArray(className).compare(targetClass, Qt::CaseInsensitive) != 0)
+				    QString::fromWCharArray(className).compare(targetClass, Qt::CaseInsensitive) != 0) {
 					return false;
+				}
 				struct dstr executable = {};
 				const bool haveExecutable = ms_get_window_exe(&executable, candidate);
-				const QString actualExe = haveExecutable ? QString::fromUtf8(executable.array) : QString();
+				const QString actualExe = haveExecutable ? QString::fromUtf8(executable.array)
+									 : QString();
 				dstr_free(&executable);
 				return !targetExe.isEmpty() && actualExe.endsWith(targetExe, Qt::CaseInsensitive);
 			};
@@ -552,30 +643,50 @@ bool SmartDirector::CheckMouseOverSource(const std::string &sceneName, const std
 bool SmartDirector::CheckWindowAudio(const std::string &sourceName)
 {
 	auto found = sourceTracking_.find(sourceName);
-	if (found == sourceTracking_.end()) return false;
+	if (found == sourceTracking_.end()) {
+		return false;
+	}
 	auto &tracking = found->second;
-	if (!tracking.trackedHwnd || !IsWindow(tracking.trackedHwnd)) return false;
+	if (!tracking.trackedHwnd || !IsWindow(tracking.trackedHwnd)) {
+		return false;
+	}
 	const auto now = std::chrono::steady_clock::now();
 	if (now - tracking.lastAudioPoll >= std::chrono::milliseconds(400)) {
 		tracking.lastAudioPoll = now;
 		tracking.windowAudioActive = WindowProcessHasAudio(tracking.trackedPid);
-		if (tracking.windowAudioActive) tracking.lastWindowAudioTime = now;
+		if (tracking.windowAudioActive) {
+			tracking.lastWindowAudioTime = now;
+		}
 	}
 	return tracking.windowAudioActive;
 }
+#else
+bool SmartDirector::CheckMouseOverSource(const std::string &, const std::string &)
+{
+	return false;
+}
+
+bool SmartDirector::CheckWindowAudio(const std::string &)
+{
+	return false;
+}
+#endif
 
 void SmartDirector::OnTimerTick()
 {
-	if (!enabled_ || currentWorkspaceId_.empty() || interactiveScenes_.empty())
+	if (!enabled_ || currentWorkspaceId_.empty() || interactiveScenes_.empty()) {
 		return;
+	}
 
 	const auto now = std::chrono::steady_clock::now();
 	obs_source_t *curSceneSrc = obs_frontend_get_current_scene();
 	const std::string currentBackingName = curSceneSrc ? obs_source_get_name(curSceneSrc) : "";
-	if (curSceneSrc)
+	if (curSceneSrc) {
 		obs_source_release(curSceneSrc);
-	if (currentBackingName.empty())
+	}
+	if (currentBackingName.empty()) {
 		return;
+	}
 
 	const std::string currentLogicalName = OBSWorkspaceManager::GetLogicalSceneName(currentBackingName);
 	// Consume an automatic switch once, when the observed scene changes.
@@ -590,8 +701,9 @@ void SmartDirector::OnTimerTick()
 	}
 	obs_video_info monitoredVideo{};
 	if (obs_get_video_info(&monitoredVideo) &&
-	    (monitoredWidth_ != monitoredVideo.base_width || monitoredHeight_ != monitoredVideo.base_height))
+	    (monitoredWidth_ != monitoredVideo.base_width || monitoredHeight_ != monitoredVideo.base_height)) {
 		UpdateAudioMonitors();
+	}
 
 	// Discover a new pair only from a fixed scene. While an interactive scene is
 	// on air, its own trigger controls the return below; another active source
@@ -599,30 +711,37 @@ void SmartDirector::OnTimerTick()
 	const auto currentPair = interactiveScenes_.find(currentLogicalName);
 	const bool currentSceneIsInteractive = currentPair != interactiveScenes_.end() && currentPair->second.enabled;
 	if (!currentSceneIsInteractive) {
-		const int64_t scanNowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
+		const int64_t scanNowMs =
+			std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
 		for (const auto &candidate : interactiveScenes_) {
 			if (candidate.first == currentLogicalName || !candidate.second.enabled ||
 			    candidate.second.source_name.empty() || candidate.second.fallback_scene.empty() ||
-			    candidate.second.fallback_scene == candidate.first)
+			    candidate.second.fallback_scene == candidate.first) {
 				continue;
+			}
 
 			const std::string &candidateSourceName = candidate.second.source_name;
-			OBSSourceAutoRelease candidateSource = ResolveTriggerSource(candidate.first, candidateSourceName);
-			if (!candidateSource)
+			OBSSourceAutoRelease candidateSource =
+				ResolveTriggerSource(candidate.first, candidateSourceName);
+			if (!candidateSource) {
 				continue;
-			if (CheckMouseOverSource(candidate.first, candidateSourceName))
+			}
+			if (CheckMouseOverSource(candidate.first, candidateSourceName)) {
 				sourceTracking_[candidateSourceName].lastMouseActiveTime = now;
+			}
 
 			const auto mouse = sourceTracking_.find(candidateSourceName);
 			const auto audio = audioMonitors_.find(candidateSourceName);
 			const int64_t lastAudio = audio != audioMonitors_.end() ? audio->second.lastActiveMs.load() : 0;
 			const bool mouseActive = mouse != sourceTracking_.end() &&
-				std::chrono::duration_cast<std::chrono::milliseconds>(
-					now - mouse->second.lastMouseActiveTime).count() < cooldownMs_;
+						 std::chrono::duration_cast<std::chrono::milliseconds>(
+							 now - mouse->second.lastMouseActiveTime)
+								 .count() < cooldownMs_;
 			const bool audioActive = (lastAudio > 0 && scanNowMs - lastAudio < cooldownMs_) ||
-				CheckWindowAudio(candidateSourceName);
+						 CheckWindowAudio(candidateSourceName);
 			const bool mediaPlaying = obs_source_active(candidateSource) &&
-				obs_source_media_get_state(candidateSource) == OBS_MEDIA_STATE_PLAYING;
+						  obs_source_media_get_state(candidateSource) ==
+							  OBS_MEDIA_STATE_PLAYING;
 			if (mouseActive || audioActive || mediaPlaying) {
 				activeInteractiveScene_ = candidate.first;
 				activeInteractiveFallback_ = candidate.second.fallback_scene;
@@ -632,7 +751,9 @@ void SmartDirector::OnTimerTick()
 			}
 		}
 	}
-	if (activeInteractiveScene_.empty()) return;
+	if (activeInteractiveScene_.empty()) {
+		return;
+	}
 
 	auto configIt = interactiveScenes_.find(activeInteractiveScene_);
 	if (configIt == interactiveScenes_.end() || activeInteractiveFallback_.empty() ||
@@ -641,11 +762,13 @@ void SmartDirector::OnTimerTick()
 		return;
 	}
 	const std::string &sourceName = configIt->second.source_name;
-	if (sourceName.empty())
+	if (sourceName.empty()) {
 		return;
+	}
 	OBSSourceAutoRelease triggerSource = ResolveTriggerSource(activeInteractiveScene_, sourceName);
-	if (!triggerSource)
+	if (!triggerSource) {
 		inInteractiveMode_ = false;
+	}
 
 	if (triggerSource && CheckMouseOverSource(activeInteractiveScene_, sourceName)) {
 		sourceTracking_[sourceName].lastMouseActiveTime = now;
@@ -657,22 +780,23 @@ void SmartDirector::OnTimerTick()
 	const auto mouseIt = sourceTracking_.find(sourceName);
 	const auto audioIt = audioMonitors_.find(sourceName);
 	const bool mouseActive = triggerSource && mouseIt != sourceTracking_.end() &&
-		elapsedMs(mouseIt->second.lastMouseActiveTime) < cooldownMs_;
+				 elapsedMs(mouseIt->second.lastMouseActiveTime) < cooldownMs_;
 	const int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
 	const int64_t lastAudioMs = audioIt != audioMonitors_.end() ? audioIt->second.lastActiveMs.load() : 0;
-	const bool audioActive = triggerSource &&
-		((lastAudioMs > 0 && nowMs - lastAudioMs < cooldownMs_) || CheckWindowAudio(sourceName));
+	const bool audioActive = triggerSource && ((lastAudioMs > 0 && nowMs - lastAudioMs < cooldownMs_) ||
+						   CheckWindowAudio(sourceName));
 	const bool mediaPlaying = triggerSource && obs_source_active(triggerSource) &&
-		obs_source_media_get_state(triggerSource) == OBS_MEDIA_STATE_PLAYING;
+				  obs_source_media_get_state(triggerSource) == OBS_MEDIA_STATE_PLAYING;
 	const bool recentlyActive =
 		(mouseIt != sourceTracking_.end() && elapsedMs(mouseIt->second.lastMouseActiveTime) < cooldownMs_) ||
 		(mouseIt != sourceTracking_.end() && elapsedMs(mouseIt->second.lastWindowAudioTime) < cooldownMs_) ||
 		(lastAudioMs > 0 && nowMs - lastAudioMs < cooldownMs_);
 
-	if (audioActive || mouseActive || mediaPlaying)
+	if (audioActive || mouseActive || mediaPlaying) {
 		inInteractiveMode_ = true;
-	else if (!recentlyActive)
+	} else if (!recentlyActive) {
 		inInteractiveMode_ = false;
+	}
 
 	const std::string targetLogical = inInteractiveMode_ ? activeInteractiveScene_ : activeInteractiveFallback_;
 	std::string targetBacking = targetLogical;
@@ -688,11 +812,13 @@ void SmartDirector::OnTimerTick()
 		}
 	}
 
-	if (currentBackingName == targetBacking || currentLogicalName == targetLogical)
+	if (currentBackingName == targetBacking || currentLogicalName == targetLogical) {
 		return;
+	}
 	obs_source_t *target = obs_get_source_by_name(targetBacking.c_str());
-	if (!target)
+	if (!target) {
 		return;
+	}
 	expectedSceneSwitch_ = targetLogical;
 	obs_frontend_set_current_scene(target);
 	obs_source_release(target);

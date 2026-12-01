@@ -22,8 +22,7 @@ class SmartDirector : public QObject {
 public:
 	static SmartDirector &Instance();
 
-	void SetWorkspaceConfig(const std::string &workspaceId,
-				const std::string &baseScene,
+	void SetWorkspaceConfig(const std::string &workspaceId, const std::string &baseScene,
 				const std::map<std::string, OBSInteractiveSceneConfig> &interactiveScenes);
 
 	void SetEnabled(bool enabled);
@@ -64,8 +63,10 @@ private:
 	// Activity and window tracking per source
 	struct SourceTrackingInfo {
 		std::chrono::steady_clock::time_point lastMouseActiveTime;
+#ifdef _WIN32
 		HWND trackedHwnd = nullptr;
 		DWORD trackedPid = 0;
+#endif
 		std::string lastWindowSetting;
 		std::chrono::steady_clock::time_point lastAudioPoll;
 		std::chrono::steady_clock::time_point lastWindowAudioTime;
@@ -84,10 +85,8 @@ private:
 
 	void UpdateAudioMonitors();
 	void ClearAudioMonitors();
-	static void AudioCallback(void *param,
-				  const float magnitude[MAX_AUDIO_CHANNELS],
-				  const float peak[MAX_AUDIO_CHANNELS],
-				  const float input_peak[MAX_AUDIO_CHANNELS]);
+	static void AudioCallback(void *param, const float magnitude[MAX_AUDIO_CHANNELS],
+				  const float peak[MAX_AUDIO_CHANNELS], const float input_peak[MAX_AUDIO_CHANNELS]);
 
 	bool CheckMouseOverSource(const std::string &sceneName, const std::string &sourceName);
 	bool CheckWindowAudio(const std::string &sourceName);
