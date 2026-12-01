@@ -53,10 +53,13 @@ bool HideOtherTitleImages(obs_scene_t *, obs_sceneitem_t *item, void *opaque)
 {
 	auto *context = static_cast<TitleImageVisibilityContext *>(opaque);
 	obs_source_t *source = obs_sceneitem_get_source(item);
-	if (!source) return true;
+	if (!source) {
+		return true;
+	}
 	const QString name = QString::fromUtf8(obs_source_get_name(source));
-	if (name.startsWith(QString::fromUtf8("HK عنوان صورة - ")) && name != context->keepVisibleName)
+	if (name.startsWith(QString::fromUtf8("HK عنوان صورة - ")) && name != context->keepVisibleName) {
 		obs_sceneitem_set_visible(item, false);
+	}
 	return true;
 }
 
@@ -65,8 +68,10 @@ void ApplyTitleImageToCurrentScene(const QString &title, const QString &imagePat
 	OBSBasic *main = OBSBasic::Get();
 	OBSScene scene = main ? main->GetCurrentScene() : nullptr;
 	if (!scene || imagePath.isEmpty() || !QFile::exists(imagePath)) {
-		if (!imagePath.isEmpty() && !QFile::exists(imagePath))
-			blog(LOG_WARNING, "[TitleManager] Title image does not exist: %s", imagePath.toUtf8().constData());
+		if (!imagePath.isEmpty() && !QFile::exists(imagePath)) {
+			blog(LOG_WARNING, "[TitleManager] Title image does not exist: %s",
+			     imagePath.toUtf8().constData());
+		}
 		return;
 	}
 
@@ -75,7 +80,9 @@ void ApplyTitleImageToCurrentScene(const QString &title, const QString &imagePat
 	obs_scene_enum_items(scene, HideOtherTitleImages, &visibilityContext);
 
 	const char *sourceId = obs_get_latest_input_type_id("image_source");
-	if (!sourceId) return;
+	if (!sourceId) {
+		return;
+	}
 	obs_source_t *source = obs_get_source_by_name(sourceName.toUtf8().constData());
 	bool created = false;
 	if (!source) {
@@ -85,7 +92,9 @@ void ApplyTitleImageToCurrentScene(const QString &title, const QString &imagePat
 		obs_data_release(settings);
 		created = source != nullptr;
 	}
-	if (!source) return;
+	if (!source) {
+		return;
+	}
 
 	if (!created) {
 		obs_data_t *settings = obs_source_get_settings(source);
@@ -119,45 +128,37 @@ void ApplyTitleImageToCurrentScene(const QString &title, const QString &imagePat
 
 bool IsManagedTitleSource(obs_source_t *source)
 {
-	if (!source) return false;
-	const char *id = obs_source_get_id(source);
-	if (!id || (strncmp(id, "text_gdiplus", 12) != 0 && strncmp(id, "text_ft2_source", 15) != 0))
+	if (!source) {
 		return false;
+	}
+	const char *id = obs_source_get_id(source);
+	if (!id || (strncmp(id, "text_gdiplus", 12) != 0 && strncmp(id, "text_ft2_source", 15) != 0)) {
+		return false;
+	}
 
 	const QString name = QString::fromUtf8(obs_source_get_name(source)).trimmed();
 	const QString lower = name.toLower();
 
 	// Exclude non-title text sources like timer, clock, counter, date
-	if (name.contains(QString::fromUtf8("عداد")) ||
-	    name.contains(QString::fromUtf8("ساعة")) ||
-	    name.contains(QString::fromUtf8("تاريخ")) ||
-	    name.contains(QString::fromUtf8("تنبيه")) ||
-	    lower.contains("timer") ||
-	    lower.contains("clock") ||
-	    lower.contains("counter") ||
-	    lower.contains("time") ||
-	    lower.contains("date") ||
-	    lower.contains("alert")) {
+	if (name.contains(QString::fromUtf8("عداد")) || name.contains(QString::fromUtf8("ساعة")) ||
+	    name.contains(QString::fromUtf8("تاريخ")) || name.contains(QString::fromUtf8("تنبيه")) ||
+	    lower.contains("timer") || lower.contains("clock") || lower.contains("counter") || lower.contains("time") ||
+	    lower.contains("date") || lower.contains("alert")) {
 		return false;
 	}
 
 	// 1. Explicit title roots commonly used in scenes
-	for (const QString &root : {QString::fromUtf8("العنوان"),
-	                           QString::fromUtf8("عنوان الدرس"),
-	                           QString::fromUtf8("نص (GDI+)"),
-	                           QString::fromUtf8("عنوان"),
-	                           QString::fromUtf8("الترمذي"),
-	                           QString::fromUtf8("نونية ابن القيم"),
-	                           QString::fromUtf8("نونية"),
-	                           QString::fromUtf8("مصابيح"),
-	                           QString::fromUtf8("الوجيز")}) {
-		if (name == root || name.startsWith(root + " [") || name.startsWith(root))
+	for (const QString &root :
+	     {QString::fromUtf8("العنوان"), QString::fromUtf8("عنوان الدرس"), QString::fromUtf8("نص (GDI+)"),
+	      QString::fromUtf8("عنوان"), QString::fromUtf8("الترمذي"), QString::fromUtf8("نونية ابن القيم"),
+	      QString::fromUtf8("نونية"), QString::fromUtf8("مصابيح"), QString::fromUtf8("الوجيز")}) {
+		if (name == root || name.startsWith(root + " [") || name.startsWith(root)) {
 			return true;
+		}
 	}
 
 	// 2. Name contains keywords
-	if (name.contains(QString::fromUtf8("عنوان")) ||
-	    name.contains(QString::fromUtf8("درس")) ||
+	if (name.contains(QString::fromUtf8("عنوان")) || name.contains(QString::fromUtf8("درس")) ||
 	    lower.contains("title")) {
 		return true;
 	}
@@ -178,12 +179,15 @@ bool IsManagedTitleSource(obs_source_t *source)
 			}
 			isTimer = allDigitsOrColon;
 		}
-		if (isTimer) return false;
+		if (isTimer) {
+			return false;
+		}
 
 		const auto saved = TitleManagerDialog::LoadTitlesData();
 		for (const auto &e : saved) {
-			if (curText.contains(e.text.trimmed()) || e.text.trimmed().contains(curText))
+			if (curText.contains(e.text.trimmed()) || e.text.trimmed().contains(curText)) {
 				return true;
+			}
 		}
 	}
 
@@ -194,18 +198,24 @@ bool IsManagedTitleSource(obs_source_t *source)
 std::vector<obs_source_t *> ManagedTitleSources()
 {
 	std::vector<obs_source_t *> sources;
-	obs_enum_sources([](void *param, obs_source_t *source) {
-		if (IsManagedTitleSource(source))
-			static_cast<std::vector<obs_source_t *> *>(param)->push_back(obs_source_get_ref(source));
-		return true;
-	}, &sources);
+	obs_enum_sources(
+		[](void *param, obs_source_t *source) {
+			if (IsManagedTitleSource(source)) {
+				static_cast<std::vector<obs_source_t *> *>(param)->push_back(
+					obs_source_get_ref(source));
+			}
+			return true;
+		},
+		&sources);
 	return sources;
 }
 
 void RestoreCapturedTemporaryTitleSources()
 {
 	for (auto &state : temporaryTitleSourceStates) {
-		if (!state.source) continue;
+		if (!state.source) {
+			continue;
+		}
 
 		obs_data_t *settings = obs_source_get_settings(state.source);
 		if (state.hadText) {
@@ -235,7 +245,9 @@ void RestoreCapturedTemporaryTitleSources()
 		}
 		obs_source_update(state.source, settings);
 		obs_data_release(settings);
-		if (state.font) obs_data_release(state.font);
+		if (state.font) {
+			obs_data_release(state.font);
+		}
 		obs_source_release(state.source);
 	}
 	temporaryTitleSourceStates.clear();
@@ -243,10 +255,14 @@ void RestoreCapturedTemporaryTitleSources()
 
 void CaptureTemporaryTitleSource(obs_source_t *source)
 {
-	if (!source) return;
+	if (!source) {
+		return;
+	}
 
 	for (const auto &state : temporaryTitleSourceStates) {
-		if (state.source == source) return;
+		if (state.source == source) {
+			return;
+		}
 	}
 
 	TemporaryTitleSourceState state;
@@ -273,7 +289,9 @@ void CaptureTemporaryTitleSource(obs_source_t *source)
 
 void CaptureTemporaryTitleSources()
 {
-	if (!temporaryTitleSourceStates.empty()) return;
+	if (!temporaryTitleSourceStates.empty()) {
+		return;
+	}
 
 	for (auto source : ManagedTitleSources()) {
 		CaptureTemporaryTitleSource(source);
@@ -323,7 +341,8 @@ void TitleManagerDialog::ParseTitleString(const QString &raw, TitleEntry &entry)
 		if (ok && num > 0) {
 			int sepEnd = i;
 			int j = sepEnd;
-			while (j >= 0 && (s[j] == ' ' || s[j] == '/' || s[j] == '-' || s[j] == ':' || s[j] == '#' || s[j] == '|')) {
+			while (j >= 0 && (s[j] == ' ' || s[j] == '/' || s[j] == '-' || s[j] == ':' || s[j] == '#' ||
+					  s[j] == '|')) {
 				j--;
 			}
 			if (j >= 0) {
@@ -373,7 +392,7 @@ QList<TitleEntry> TitleManagerDialog::LoadTitlesData()
 		if (doc.isObject()) {
 			QJsonObject obj = doc.object();
 			QJsonArray arr = obj["titles"].toArray();
-			for (const auto &val : arr) {
+			for (const QJsonValue val : arr) {
 				if (val.isObject()) {
 					QJsonObject to = val.toObject();
 					TitleEntry e;
@@ -391,7 +410,8 @@ QList<TitleEntry> TitleManagerDialog::LoadTitlesData()
 						e.baseTitle = to["base_title"].toString();
 						e.hasNumber = to["has_number"].toBool();
 						e.lessonNumber = to["lesson_number"].toInt(1);
-						e.separator = to.contains("separator") ? to["separator"].toString() : " / ";
+						e.separator = to.contains("separator") ? to["separator"].toString()
+										       : " / ";
 						e.text = e.fullTitle();
 					} else {
 						QString raw = to["text"].toString();
@@ -418,32 +438,38 @@ QList<TitleEntry> TitleManagerDialog::LoadTitlesData()
 	if (list.isEmpty()) {
 		TitleEntry e1;
 		ParseTitleString(QString::fromUtf8("بث مباشر لاستقبال الأسئلة"), e1);
-		e1.fontFace = "zain mob-long300"; e1.fontSize = 150;
+		e1.fontFace = "zain mob-long300";
+		e1.fontSize = 150;
 		list.append(e1);
 
 		TitleEntry e2;
 		ParseTitleString(QString::fromUtf8("الوجيز في السنة 78"), e2);
-		e2.fontFace = "Andalus"; e2.fontSize = 100;
+		e2.fontFace = "Andalus";
+		e2.fontSize = 100;
 		list.append(e2);
 
 		TitleEntry e3;
 		ParseTitleString(QString::fromUtf8("شرح جامع الترمذي / 24"), e3);
-		e3.fontFace = "Andalus"; e3.fontSize = 100;
+		e3.fontFace = "Andalus";
+		e3.fontSize = 100;
 		list.append(e3);
 
 		TitleEntry e4;
 		ParseTitleString(QString::fromUtf8("نونية ابن القيم / 55"), e4);
-		e4.fontFace = "Andalus"; e4.fontSize = 100;
+		e4.fontFace = "Andalus";
+		e4.fontSize = 100;
 		list.append(e4);
 
 		TitleEntry e5;
 		ParseTitleString(QString::fromUtf8("مصابيح 187"), e5);
-		e5.fontFace = "ALLEXP03SAHLAB"; e5.fontSize = 150;
+		e5.fontFace = "ALLEXP03SAHLAB";
+		e5.fontSize = 150;
 		list.append(e5);
 
 		TitleEntry e6;
 		ParseTitleString(QString::fromUtf8("جلسة إفتاء وأسئلة عامة"), e6);
-		e6.fontFace = "zain mob-long300"; e6.fontSize = 140;
+		e6.fontFace = "zain mob-long300";
+		e6.fontSize = 140;
 		list.append(e6);
 	}
 
@@ -467,22 +493,30 @@ QString TitleManagerDialog::GetActiveTitle()
 	if (f.open(QIODevice::ReadOnly)) {
 		QByteArray data = f.readAll();
 		f.close();
-		if (data.startsWith("\xEF\xBB\xBF")) data.remove(0, 3);
+		if (data.startsWith("\xEF\xBB\xBF")) {
+			data.remove(0, 3);
+		}
 		QJsonDocument doc = QJsonDocument::fromJson(data);
 		if (doc.isObject()) {
 			QString active = doc.object()["active_title"].toString();
-			if (!active.isEmpty()) return active;
+			if (!active.isEmpty()) {
+				return active;
+			}
 		}
 	}
 
 	obs_source_t *src = obs_get_source_by_name("العنوان");
-	if (!src) src = obs_get_source_by_name("عنوان الدرس");
+	if (!src) {
+		src = obs_get_source_by_name("عنوان الدرس");
+	}
 	if (src) {
 		obs_data_t *settings = obs_source_get_settings(src);
 		QString t = QString::fromUtf8(obs_data_get_string(settings, "text"));
 		obs_data_release(settings);
 		obs_source_release(src);
-		if (!t.isEmpty()) return t;
+		if (!t.isEmpty()) {
+			return t;
+		}
 	}
 	return QString::fromUtf8("بث مباشر لاستقبال الأسئلة");
 }
@@ -503,7 +537,9 @@ TitleEntry TitleManagerDialog::GetActiveTitleEntry()
 
 bool TitleManagerDialog::UpdateLessonNumberForActive(int newLessonNumber)
 {
-	if (newLessonNumber < 1) newLessonNumber = 1;
+	if (newLessonNumber < 1) {
+		newLessonNumber = 1;
+	}
 	QString active = GetActiveTitle().trimmed();
 	QList<TitleEntry> entries = LoadTitlesData();
 	bool found = false;
@@ -548,7 +584,9 @@ bool TitleManagerDialog::IncrementActiveLessonNumber(int delta)
 {
 	TitleEntry active = GetActiveTitleEntry();
 	int newNum = active.lessonNumber + delta;
-	if (newNum < 1) newNum = 1;
+	if (newNum < 1) {
+		newNum = 1;
+	}
 	return UpdateLessonNumberForActive(newNum);
 }
 
@@ -584,7 +622,9 @@ void TitleManagerDialog::GetTemporaryTitleFont(QString &fontFace, int &fontSize,
 
 void TitleManagerDialog::SaveTemporaryTitleFont(const QString &fontFace, int fontSize, bool isBold)
 {
-	if (fontFace.isEmpty() || fontSize <= 0) return;
+	if (fontFace.isEmpty() || fontSize <= 0) {
+		return;
+	}
 
 	QString path = GetTitlesFilePath();
 	QJsonObject obj;
@@ -607,7 +647,9 @@ void TitleManagerDialog::SaveTemporaryTitleFont(const QString &fontFace, int fon
 	QStringList targets;
 	targets << path;
 	QString mainPath = QString::fromStdString(OBSWorkspaceManager::GetWorkspaceFilePath("titles.json"));
-	if (!targets.contains(mainPath)) targets << mainPath;
+	if (!targets.contains(mainPath)) {
+		targets << mainPath;
+	}
 
 	QString appDir = QCoreApplication::applicationDirPath();
 	QString runtimePath = appDir + "/../../workspaces/titles.json";
@@ -618,7 +660,9 @@ void TitleManagerDialog::SaveTemporaryTitleFont(const QString &fontFace, int fon
 	char abs_path[512];
 	if (os_get_abs_path("workspaces/titles.json", abs_path, sizeof(abs_path))) {
 		QString p = QString::fromUtf8(abs_path);
-		if (!targets.contains(p)) targets << p;
+		if (!targets.contains(p)) {
+			targets << p;
+		}
 	}
 
 	for (const auto &p : targets) {
@@ -632,10 +676,8 @@ void TitleManagerDialog::SaveTemporaryTitleFont(const QString &fontFace, int fon
 	}
 }
 
-void TitleManagerDialog::ApplyTemporaryTitleToOBS(const QString &titleText,
-							  const QString &fontFace,
-							  int fontSize,
-							  bool isBold)
+void TitleManagerDialog::ApplyTemporaryTitleToOBS(const QString &titleText, const QString &fontFace, int fontSize,
+						  bool isBold)
 {
 	QString usedFont = fontFace;
 	int usedSize = fontSize;
@@ -665,17 +707,20 @@ void TitleManagerDialog::RestoreTemporaryTitleFromOBS()
 
 bool TitleManagerDialog::SuspendTemporaryTitleForSave()
 {
-	if (!temporaryTitleActive) return false;
+	if (!temporaryTitleActive) {
+		return false;
+	}
 	RestoreCapturedTemporaryTitleSources();
 	return true;
 }
 
 void TitleManagerDialog::ResumeTemporaryTitleAfterSave()
 {
-	if (!temporaryTitleActive) return;
+	if (!temporaryTitleActive) {
+		return;
+	}
 	CaptureTemporaryTitleSources();
-	ApplyTitleToOBS(currentTemporaryTitle, currentTemporaryFont, currentTemporaryFontSize,
-			currentTemporaryBold);
+	ApplyTitleToOBS(currentTemporaryTitle, currentTemporaryFont, currentTemporaryFontSize, currentTemporaryBold);
 }
 
 bool TitleManagerDialog::SaveTitlesData(const QList<TitleEntry> &entries, const QString &activeTitle)
@@ -683,7 +728,9 @@ bool TitleManagerDialog::SaveTitlesData(const QList<TitleEntry> &entries, const 
 	QJsonObject obj;
 	obj["active_title"] = activeTitle;
 
-	QString tempFont; int tempSize = 120; bool tempBold = false;
+	QString tempFont;
+	int tempSize = 120;
+	bool tempBold = false;
 	GetTemporaryTitleFont(tempFont, tempSize, tempBold);
 	obj["temp_font"] = tempFont;
 	obj["temp_size"] = tempSize;
@@ -694,8 +741,9 @@ bool TitleManagerDialog::SaveTitlesData(const QList<TitleEntry> &entries, const 
 		QJsonObject to;
 		to["text"] = e.fullTitle();
 		to["kind"] = e.isImage ? "image" : "text";
-		if (e.isImage)
+		if (e.isImage) {
 			to["image_path"] = e.imagePath;
+		}
 		to["base_title"] = e.baseTitle;
 		to["has_number"] = e.hasNumber;
 		to["lesson_number"] = e.lessonNumber;
@@ -739,14 +787,12 @@ bool TitleManagerDialog::SaveTitlesData(const QList<TitleEntry> &entries, const 
 	return anySaved;
 }
 
-void TitleManagerDialog::ApplyTitleToOBS(const QString &titleText,
-                                         const QString &fontFace,
-                                         int fontSize,
-                                         bool isBold,
-                                         bool tightBounds)
+void TitleManagerDialog::ApplyTitleToOBS(const QString &titleText, const QString &fontFace, int fontSize, bool isBold,
+					 bool tightBounds)
 {
 	for (const auto &entry : LoadTitlesData()) {
-		if (entry.isImage && (entry.text.trimmed() == titleText.trimmed() || entry.fullTitle().trimmed() == titleText.trimmed())) {
+		if (entry.isImage && (entry.text.trimmed() == titleText.trimmed() ||
+				      entry.fullTitle().trimmed() == titleText.trimmed())) {
 			ApplyTitleImageToCurrentScene(entry.fullTitle(), entry.imagePath);
 			return;
 		}
@@ -761,7 +807,9 @@ void TitleManagerDialog::ApplyTitleToOBS(const QString &titleText,
 	QString cleanText = titleText;
 	cleanText.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ').replace('\t', ' ');
 	cleanText = cleanText.simplified();
-	if (cleanText.isEmpty()) return;
+	if (cleanText.isEmpty()) {
+		return;
+	}
 
 	bool updatedAny = false;
 
@@ -772,7 +820,8 @@ void TitleManagerDialog::ApplyTitleToOBS(const QString &titleText,
 		// title to every managed source, so skip sources already showing it.
 		const QByteArray textUtf8 = cleanText.toUtf8();
 		bool unchanged = strcmp(obs_data_get_string(settings, "text"), textUtf8.constData()) == 0 &&
-				 !obs_data_get_bool(settings, "extents_wrap") && !obs_data_get_bool(settings, "chatlog") &&
+				 !obs_data_get_bool(settings, "extents_wrap") &&
+				 !obs_data_get_bool(settings, "chatlog") &&
 				 obs_data_get_bool(settings, "tight_bounds") == tightBounds;
 		if (unchanged && !fontFace.isEmpty() && fontSize > 0) {
 			obs_data_t *current_font = obs_data_get_obj(settings, "font");
@@ -811,9 +860,8 @@ void TitleManagerDialog::ApplyTitleToOBS(const QString &titleText,
 		obs_data_release(settings);
 
 		updatedAny = true;
-		blog(LOG_INFO, "[TitleManager] Updated title source '%s': %s (Font: %s, Size: %d, Bold: %d)",
-		     name, cleanText.toUtf8().constData(),
-		     fontFace.toUtf8().constData(), fontSize, isBold ? 1 : 0);
+		blog(LOG_INFO, "[TitleManager] Updated title source '%s': %s (Font: %s, Size: %d, Bold: %d)", name,
+		     cleanText.toUtf8().constData(), fontFace.toUtf8().constData(), fontSize, isBold ? 1 : 0);
 	};
 
 	for (auto source : ManagedTitleSources()) {
@@ -833,8 +881,7 @@ void TitleManagerDialog::ApplyTitleToOBS(const QString &titleText,
 // -------------------------------------------------------
 // TitleManagerDialog Implementation
 // -------------------------------------------------------
-TitleManagerDialog::TitleManagerDialog(OBSBasic *main, QWidget *parent)
-	: QDialog(parent), main_(main)
+TitleManagerDialog::TitleManagerDialog(OBSBasic *main, QWidget *parent) : QDialog(parent), main_(main)
 {
 	setWindowTitle(QString::fromUtf8("نظام إدارة العناوين وسلاسل الدروس — HK Stream"));
 	setLayoutDirection(Qt::RightToLeft);
@@ -852,14 +899,18 @@ TitleManagerDialog::TitleManagerDialog(OBSBasic *main, QWidget *parent)
 TitleEntry *TitleManagerDialog::findEntry(const QString &text)
 {
 	for (auto &e : titlesData_) {
-		if (e.text == text || e.fullTitle() == text) return &e;
+		if (e.text == text || e.fullTitle() == text) {
+			return &e;
+		}
 	}
 	return nullptr;
 }
 
 TitleEntry *TitleManagerDialog::currentSelectedEntry()
 {
-	if (!comboTitles_ || comboTitles_->currentIndex() < 0) return nullptr;
+	if (!comboTitles_ || comboTitles_->currentIndex() < 0) {
+		return nullptr;
+	}
 	QString key = comboTitles_->currentData().toString();
 	return findEntry(key);
 }
@@ -884,7 +935,8 @@ void TitleManagerDialog::buildUI()
 	comboTitles_->setObjectName("comboTitles");
 	comboTitles_->setLayoutDirection(Qt::RightToLeft);
 	comboTitles_->setFixedHeight(34);
-	connect(comboTitles_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &TitleManagerDialog::onTitleSelected);
+	connect(comboTitles_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+		&TitleManagerDialog::onTitleSelected);
 	titleRow->addWidget(comboTitles_, 1);
 	layout->addLayout(titleRow);
 
@@ -929,7 +981,8 @@ void TitleManagerDialog::buildUI()
 	spinLessonNum_->setFixedHeight(30);
 	spinLessonNum_->setFixedWidth(80);
 	spinLessonNum_->setAlignment(Qt::AlignCenter);
-	connect(spinLessonNum_, QOverload<int>::of(&QSpinBox::valueChanged), this, &TitleManagerDialog::onLessonNumberChanged);
+	connect(spinLessonNum_, QOverload<int>::of(&QSpinBox::valueChanged), this,
+		&TitleManagerDialog::onLessonNumberChanged);
 	rowNumber->addWidget(spinLessonNum_);
 
 	btnIncLesson_ = new QPushButton(QString::fromUtf8("+1"), groupTitleDetails_);
@@ -958,7 +1011,8 @@ void TitleManagerDialog::buildUI()
 	comboSeparator_->addItem(QString::fromUtf8(" -  (شرطة)"), QString(" - "));
 	comboSeparator_->addItem(QString::fromUtf8(" :  (نقطتان)"), QString(" : "));
 	comboSeparator_->addItem(QString::fromUtf8("مسافة فقط"), QString(" "));
-	connect(comboSeparator_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &TitleManagerDialog::onLessonNumberChanged);
+	connect(comboSeparator_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+		&TitleManagerDialog::onLessonNumberChanged);
 	rowNumber->addWidget(comboSeparator_);
 
 	detailsLayout->addLayout(rowNumber);
@@ -1001,31 +1055,43 @@ void TitleManagerDialog::buildUI()
 
 	detailsLayout->addLayout(fontLayout);
 
-	chkTightBounds_ = new QCheckBox(QString::fromUtf8("إحكام هوامش الخط الذكية (إهمال الفراغات الزائدة بالخط والتمركز الدقيق)"), groupTitleDetails_);
+	chkTightBounds_ = new QCheckBox(
+		QString::fromUtf8("إحكام هوامش الخط الذكية (إهمال الفراغات الزائدة بالخط والتمركز الدقيق)"),
+		groupTitleDetails_);
 	chkTightBounds_->setObjectName("chkTightBounds");
 	chkTightBounds_->setChecked(true);
-	chkTightBounds_->setToolTip(QString::fromUtf8("يتجاهل الهوامش والمسافات الرأسية الشاغرة التي يفرضها ملف الخط، مما يضمن توسط جسم الخط وتناسقه تماماً داخل الصندوق"));
+	chkTightBounds_->setToolTip(QString::fromUtf8(
+		"يتجاهل الهوامش والمسافات الرأسية الشاغرة التي يفرضها ملف الخط، مما يضمن توسط جسم الخط وتناسقه تماماً داخل الصندوق"));
 	connect(chkTightBounds_, &QCheckBox::toggled, this, &TitleManagerDialog::onFontSettingsChanged);
 	detailsLayout->addWidget(chkTightBounds_);
 
-	btnSnapFrame_ = new QPushButton(QString::fromUtf8("📐 ملاءمة الصندوق الذكي لحجم هذا العنوان تماماً"), groupTitleDetails_);
+	btnSnapFrame_ = new QPushButton(QString::fromUtf8("📐 ملاءمة الصندوق الذكي لحجم هذا العنوان تماماً"),
+					groupTitleDetails_);
 	btnSnapFrame_->setObjectName("btnSnapFrame");
 	btnSnapFrame_->setFixedHeight(28);
 	btnSnapFrame_->setCursor(Qt::PointingHandCursor);
-	btnSnapFrame_->setToolTip(QString::fromUtf8("يقوم بضبط حدود الصندوق الذكي لتلتف حول العنوان الحالي بدقة بالغة على مقاس الخط بالضبط دون أي فراغ زائد"));
+	btnSnapFrame_->setToolTip(QString::fromUtf8(
+		"يقوم بضبط حدود الصندوق الذكي لتلتف حول العنوان الحالي بدقة بالغة على مقاس الخط بالضبط دون أي فراغ زائد"));
 	connect(btnSnapFrame_, &QPushButton::clicked, this, [this]() {
 		OBSBasic *main = OBSBasic::Get();
-		if (!main) return;
+		if (!main) {
+			return;
+		}
 		OBSScene scene = main->GetCurrentScene();
-		if (!scene) return;
-		obs_scene_enum_items(scene, [](obs_scene_t *, obs_sceneitem_t *item, void *p) -> bool {
-			auto *m = static_cast<OBSBasic *>(p);
-			obs_source_t *source = obs_sceneitem_get_source(item);
-			if (source && IsManagedTitleSource(source)) {
-				m->ResetSmartFrameToSourceSize(item);
-			}
-			return true;
-		}, main);
+		if (!scene) {
+			return;
+		}
+		obs_scene_enum_items(
+			scene,
+			[](obs_scene_t *, obs_sceneitem_t *item, void *p) -> bool {
+				auto *m = static_cast<OBSBasic *>(p);
+				obs_source_t *source = obs_sceneitem_get_source(item);
+				if (source && IsManagedTitleSource(source)) {
+					m->ResetSmartFrameToSourceSize(item);
+				}
+				return true;
+			},
+			main);
 	});
 	detailsLayout->addWidget(btnSnapFrame_);
 
@@ -1094,7 +1160,8 @@ void TitleManagerDialog::buildUI()
 	btnAddImageTitle_->setObjectName("btnAddImageTitle");
 	btnAddImageTitle_->setFixedHeight(30);
 	btnAddImageTitle_->setCursor(Qt::PointingHandCursor);
-	btnAddImageTitle_->setToolTip(QString::fromUtf8("ينسخ الصورة إلى مجلد أصول المشروع ويضيفها إلى المشهد الحالي كعنوان قابل للتحريك والتحجيم"));
+	btnAddImageTitle_->setToolTip(QString::fromUtf8(
+		"ينسخ الصورة إلى مجلد أصول المشروع ويضيفها إلى المشهد الحالي كعنوان قابل للتحريك والتحجيم"));
 	connect(btnAddImageTitle_, &QPushButton::clicked, this, &TitleManagerDialog::onAddImageTitleClicked);
 	addLayout->addWidget(btnAddImageTitle_);
 
@@ -1114,7 +1181,8 @@ void TitleManagerDialog::buildUI()
 	layout->addWidget(addBox);
 
 	// Temporary Title Section
-	groupTemp_ = new QGroupBox(QString::fromUtf8("⚡ عنوان مؤقت (لجلسة البث الحالية فقط — يختفي عند إغلاق البرنامج):"), this);
+	groupTemp_ = new QGroupBox(
+		QString::fromUtf8("⚡ عنوان مؤقت (لجلسة البث الحالية فقط — يختفي عند إغلاق البرنامج):"), this);
 	groupTemp_->setObjectName("groupTemp");
 	groupTemp_->setLayoutDirection(Qt::RightToLeft);
 	auto *tempLayout = new QVBoxLayout(groupTemp_);
@@ -1175,12 +1243,15 @@ void TitleManagerDialog::buildUI()
 	tempLayout->addLayout(tempFontRow);
 
 	// Load persistent temp font settings
-	QString savedTempFont; int savedTempSize = 120; bool savedTempBold = false;
+	QString savedTempFont;
+	int savedTempSize = 120;
+	bool savedTempBold = false;
 	GetTemporaryTitleFont(savedTempFont, savedTempSize, savedTempBold);
 	comboTempFont_->setCurrentFont(QFont(savedTempFont));
 	chkTempBold_->setChecked(savedTempBold);
 
-	connect(comboTempFont_, &QFontComboBox::currentFontChanged, this, &TitleManagerDialog::onTempFontSettingsChanged);
+	connect(comboTempFont_, &QFontComboBox::currentFontChanged, this,
+		&TitleManagerDialog::onTempFontSettingsChanged);
 	connect(chkTempBold_, &QCheckBox::toggled, this, &TitleManagerDialog::onTempFontSettingsChanged);
 
 	layout->addWidget(groupTemp_);
@@ -1212,7 +1283,9 @@ void TitleManagerDialog::updateFullPreview()
 	bool hasNum = chkHasNumber_->isChecked();
 	int num = spinLessonNum_->value();
 	QString sep = comboSeparator_->currentData().toString();
-	if (sep.isEmpty()) sep = " / ";
+	if (sep.isEmpty()) {
+		sep = " / ";
+	}
 
 	QString full;
 	if (hasNum) {
@@ -1226,7 +1299,9 @@ void TitleManagerDialog::updateFullPreview()
 
 void TitleManagerDialog::refreshList()
 {
-	if (!comboTitles_) return;
+	if (!comboTitles_) {
+		return;
+	}
 	comboTitles_->blockSignals(true);
 	comboTitles_->clear();
 	int activeIndex = -1;
@@ -1234,7 +1309,10 @@ void TitleManagerDialog::refreshList()
 		const auto &entry = titlesData_[i];
 		QString full = entry.fullTitle();
 		bool isActive = (full == activeTitle_ || entry.text == activeTitle_);
-		QString fontInfo = entry.isImage ? QString() : QString(" [%1%2]").arg(entry.fontFace).arg(entry.isBold ? QString::fromUtf8(" | عريض") : "");
+		QString fontInfo = entry.isImage ? QString()
+						 : QString(" [%1%2]")
+							   .arg(entry.fontFace)
+							   .arg(entry.isBold ? QString::fromUtf8(" | عريض") : "");
 
 		QString prefix;
 		if (entry.isImage) {
@@ -1247,7 +1325,8 @@ void TitleManagerDialog::refreshList()
 
 		QString display;
 		if (isActive) {
-			display = QString::fromUtf8("⭐ ") + prefix + full + fontInfo + QString::fromUtf8("  (معروض حالياً)");
+			display = QString::fromUtf8("⭐ ") + prefix + full + fontInfo +
+				  QString::fromUtf8("  (معروض حالياً)");
 		} else {
 			display = prefix + full + fontInfo;
 		}
@@ -1278,7 +1357,8 @@ void TitleManagerDialog::refreshList()
 		comboFont_->blockSignals(true);
 		chkBold_->blockSignals(true);
 
-		txtEditBaseTitle_->setText(currentEntry->baseTitle.isEmpty() ? currentEntry->text : currentEntry->baseTitle);
+		txtEditBaseTitle_->setText(currentEntry->baseTitle.isEmpty() ? currentEntry->text
+									     : currentEntry->baseTitle);
 		chkHasNumber_->setChecked(currentEntry->hasNumber);
 		spinLessonNum_->setValue(currentEntry->lessonNumber);
 		spinLessonNum_->setEnabled(currentEntry->hasNumber);
@@ -1311,21 +1391,27 @@ void TitleManagerDialog::refreshList()
 		comboFont_->blockSignals(false);
 		chkBold_->blockSignals(false);
 
-		if (currentEntry->isImage)
-			lblFullPreview_->setText(QString::fromUtf8("صورة العنوان: ") + QFileInfo(currentEntry->imagePath).fileName());
-		else
+		if (currentEntry->isImage) {
+			lblFullPreview_->setText(QString::fromUtf8("صورة العنوان: ") +
+						 QFileInfo(currentEntry->imagePath).fileName());
+		} else {
 			updateFullPreview();
+		}
 	}
 }
 
 void TitleManagerDialog::onTitleSelected(int index)
 {
-	if (index < 0 || !comboTitles_) return;
+	if (index < 0 || !comboTitles_) {
+		return;
+	}
 	RestoreTemporaryTitleFromOBS();
 	QString titleKey = comboTitles_->itemData(index).toString();
 
 	auto *entry = findEntry(titleKey);
-	if (!entry) return;
+	if (!entry) {
+		return;
+	}
 
 	activeTitle_ = entry->fullTitle();
 
@@ -1369,13 +1455,14 @@ void TitleManagerDialog::onTitleSelected(int index)
 	comboFont_->blockSignals(false);
 	chkBold_->blockSignals(false);
 
-	if (entry->isImage)
+	if (entry->isImage) {
 		lblFullPreview_->setText(QString::fromUtf8("صورة العنوان: ") + QFileInfo(entry->imagePath).fileName());
-	else
+	} else {
 		updateFullPreview();
+	}
 
 	ApplyTitleToOBS(entry->fullTitle(), entry->fontFace, entry->fontSize, entry->isBold,
-	                chkTightBounds_ ? chkTightBounds_->isChecked() : true);
+			chkTightBounds_ ? chkTightBounds_->isChecked() : true);
 	SaveTitlesData(titlesData_, activeTitle_);
 	if (lblCurrentActive_) {
 		lblCurrentActive_->setText(QString::fromUtf8("العنوان المعروض حالياً: ") + activeTitle_);
@@ -1386,7 +1473,9 @@ void TitleManagerDialog::onTitleSelected(int index)
 void TitleManagerDialog::onLessonNumberChanged()
 {
 	auto *entry = currentSelectedEntry();
-	if (!entry || entry->isImage) return;
+	if (!entry || entry->isImage) {
+		return;
+	}
 
 	bool hasNum = chkHasNumber_->isChecked();
 	spinLessonNum_->setEnabled(hasNum);
@@ -1403,13 +1492,14 @@ void TitleManagerDialog::onLessonNumberChanged()
 
 	RestoreTemporaryTitleFromOBS();
 	ApplyTitleToOBS(entry->text, entry->fontFace, entry->fontSize, entry->isBold,
-	                chkTightBounds_ ? chkTightBounds_->isChecked() : true);
+			chkTightBounds_ ? chkTightBounds_->isChecked() : true);
 
 	activeTitle_ = entry->text;
 	if (comboTitles_ && comboTitles_->currentIndex() >= 0) {
 		int idx = comboTitles_->currentIndex();
 		comboTitles_->setItemData(idx, entry->text);
-		QString fontInfo = QString(" [%1%2]").arg(entry->fontFace).arg(entry->isBold ? QString::fromUtf8(" | عريض") : "");
+		QString fontInfo =
+			QString(" [%1%2]").arg(entry->fontFace).arg(entry->isBold ? QString::fromUtf8(" | عريض") : "");
 		QString prefix = entry->hasNumber ? QString::fromUtf8("📚 ") : QString::fromUtf8("🏷️ ");
 		comboTitles_->setItemText(idx, QString::fromUtf8("⭐ ") + prefix + entry->text + fontInfo);
 	}
@@ -1437,18 +1527,21 @@ void TitleManagerDialog::onDecrementLessonClicked()
 void TitleManagerDialog::onFontSettingsChanged()
 {
 	auto *entry = currentSelectedEntry();
-	if (!entry || entry->isImage) return;
+	if (!entry || entry->isImage) {
+		return;
+	}
 
 	entry->fontFace = comboFont_->currentFont().family();
 	entry->isBold = chkBold_->isChecked();
 	RestoreTemporaryTitleFromOBS();
 
 	ApplyTitleToOBS(entry->fullTitle(), entry->fontFace, entry->fontSize, entry->isBold,
-	                chkTightBounds_ ? chkTightBounds_->isChecked() : true);
+			chkTightBounds_ ? chkTightBounds_->isChecked() : true);
 	SaveTitlesData(titlesData_, activeTitle_);
 
 	if (comboTitles_ && comboTitles_->currentIndex() >= 0) {
-		QString fontInfo = QString(" [%1%2]").arg(entry->fontFace).arg(entry->isBold ? QString::fromUtf8(" | عريض") : "");
+		QString fontInfo =
+			QString(" [%1%2]").arg(entry->fontFace).arg(entry->isBold ? QString::fromUtf8(" | عريض") : "");
 		QString prefix = entry->hasNumber ? QString::fromUtf8("📚 ") : QString::fromUtf8("🏷️ ");
 		bool isActive = (entry->fullTitle() == activeTitle_ || entry->text == activeTitle_);
 		QString disp = (isActive ? QString::fromUtf8("⭐ ") : "") + prefix + entry->fullTitle() + fontInfo;
@@ -1469,9 +1562,12 @@ static bool ShowArabicFontDialog(QWidget *parent, const QFont &initialFont, QFon
 			lbl->setText(QString::fromUtf8("الخط:"));
 		} else if (t.contains("Font style:", Qt::CaseInsensitive) || t == "Font &style:") {
 			lbl->setText(QString::fromUtf8("نمط الخط:"));
-		} else if (t.contains("Size:", Qt::CaseInsensitive) || t == "&Size:" || t.contains("الحجم", Qt::CaseInsensitive)) {
+		} else if (t.contains("Size:", Qt::CaseInsensitive) || t == "&Size:" ||
+			   t.contains("الحجم", Qt::CaseInsensitive)) {
 			lbl->hide();
-			if (lbl->buddy()) lbl->buddy()->hide();
+			if (lbl->buddy()) {
+				lbl->buddy()->hide();
+			}
 		} else if (t.contains("Writing System", Qt::CaseInsensitive)) {
 			lbl->setText(QString::fromUtf8("نظام الكتابة:"));
 		} else if (t.contains("Sample", Qt::CaseInsensitive)) {
@@ -1515,14 +1611,16 @@ static bool ShowArabicFontDialog(QWidget *parent, const QFont &initialFont, QFon
 	// تحديد حقل المعاينة (Sample) وضبط النص ليكون 'بسم الله' دائماً مع ملاءمة الحجم داخل الإطار
 	QLineEdit *sampleEdit = nullptr;
 	for (auto *gb : dlg.findChildren<QGroupBox *>()) {
-		if (gb->title().contains(QString::fromUtf8("معاينة")) || gb->title().contains("Sample", Qt::CaseInsensitive)) {
+		if (gb->title().contains(QString::fromUtf8("معاينة")) ||
+		    gb->title().contains("Sample", Qt::CaseInsensitive)) {
 			sampleEdit = gb->findChild<QLineEdit *>();
 			break;
 		}
 	}
 	if (!sampleEdit) {
 		for (auto *le : dlg.findChildren<QLineEdit *>()) {
-			if (le->isReadOnly() || le->text().contains("AaBb") || le->text().contains("Sample") || le->text().isEmpty()) {
+			if (le->isReadOnly() || le->text().contains("AaBb") || le->text().contains("Sample") ||
+			    le->text().isEmpty()) {
 				sampleEdit = le;
 				break;
 			}
@@ -1530,7 +1628,9 @@ static bool ShowArabicFontDialog(QWidget *parent, const QFont &initialFont, QFon
 	}
 
 	auto updateSampleFitted = [sampleEdit, &dlg]() {
-		if (!sampleEdit) return;
+		if (!sampleEdit) {
+			return;
+		}
 		const QString sampleText = QString::fromUtf8("بسم الله");
 		sampleEdit->blockSignals(true);
 		sampleEdit->setText(sampleText);
@@ -1541,12 +1641,17 @@ static bool ShowArabicFontDialog(QWidget *parent, const QFont &initialFont, QFon
 
 		int boxW = sampleEdit->width();
 		int boxH = sampleEdit->height();
-		if (boxW <= 0) boxW = 280;
-		if (boxH <= 0) boxH = 65;
+		if (boxW <= 0) {
+			boxW = 280;
+		}
+		if (boxH <= 0) {
+			boxH = 65;
+		}
 		int maxW = qMax(boxW - 24, 60);
 		int maxH = qMax(boxH - 16, 24);
 
-		int curPt = curFont.pointSize() > 0 ? curFont.pointSize() : (curFont.pixelSize() > 0 ? curFont.pixelSize() : 36);
+		int curPt = curFont.pointSize() > 0 ? curFont.pointSize()
+						    : (curFont.pixelSize() > 0 ? curFont.pixelSize() : 36);
 		while (curPt > 10) {
 			fitFont.setPointSize(curPt);
 			QFontMetrics fm(fitFont);
@@ -1566,14 +1671,10 @@ static bool ShowArabicFontDialog(QWidget *parent, const QFont &initialFont, QFon
 	}
 
 	QObject::connect(&dlg, &QFontDialog::currentFontChanged, &dlg, [updateSampleFitted](const QFont &) {
-		QTimer::singleShot(0, [updateSampleFitted]() {
-			updateSampleFitted();
-		});
+		QTimer::singleShot(0, [updateSampleFitted]() { updateSampleFitted(); });
 	});
 
-	QTimer::singleShot(0, [updateSampleFitted]() {
-		updateSampleFitted();
-	});
+	QTimer::singleShot(0, [updateSampleFitted]() { updateSampleFitted(); });
 
 	if (dlg.exec() == QDialog::Accepted) {
 		outFont = dlg.selectedFont();
@@ -1585,7 +1686,9 @@ static bool ShowArabicFontDialog(QWidget *parent, const QFont &initialFont, QFon
 void TitleManagerDialog::onBrowseFontClicked()
 {
 	auto *entry = currentSelectedEntry();
-	if (!entry) return;
+	if (!entry) {
+		return;
+	}
 
 	QFont initialFont(entry->fontFace, entry->fontSize);
 	initialFont.setBold(entry->isBold);
@@ -1607,15 +1710,21 @@ void TitleManagerDialog::onBrowseTempFontClicked()
 
 	QFont chosen;
 	if (ShowArabicFontDialog(this, initial, chosen)) {
-		if (comboTempFont_) comboTempFont_->setCurrentFont(chosen);
-		if (chkTempBold_) chkTempBold_->setChecked(chosen.bold());
+		if (comboTempFont_) {
+			comboTempFont_->setCurrentFont(chosen);
+		}
+		if (chkTempBold_) {
+			chkTempBold_->setChecked(chosen.bold());
+		}
 		onTempFontSettingsChanged();
 	}
 }
 
 void TitleManagerDialog::onTempFontSettingsChanged()
 {
-	if (!comboTempFont_ || !chkTempBold_) return;
+	if (!comboTempFont_ || !chkTempBold_) {
+		return;
+	}
 	QString font = comboTempFont_->currentFont().family();
 	bool bold = chkTempBold_->isChecked();
 	SaveTemporaryTitleFont(font, 120, bold);
@@ -1623,7 +1732,9 @@ void TitleManagerDialog::onTempFontSettingsChanged()
 
 void TitleManagerDialog::onApplyClicked()
 {
-	if (!comboTitles_ || comboTitles_->currentIndex() < 0) return;
+	if (!comboTitles_ || comboTitles_->currentIndex() < 0) {
+		return;
+	}
 	onTitleSelected(comboTitles_->currentIndex());
 	refreshList();
 }
@@ -1656,7 +1767,7 @@ void TitleManagerDialog::onAddTitleClicked()
 
 	activeTitle_ = entry.text;
 	ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize, entry.isBold,
-	                chkTightBounds_ ? chkTightBounds_->isChecked() : true);
+			chkTightBounds_ ? chkTightBounds_->isChecked() : true);
 	SaveTitlesData(titlesData_, activeTitle_);
 
 	txtNewTitle_->clear();
@@ -1667,13 +1778,17 @@ void TitleManagerDialog::onAddTitleClicked()
 void TitleManagerDialog::onAddImageTitleClicked()
 {
 	const QString filePath = QFileDialog::getOpenFileName(
-		this, QString::fromUtf8("اختيار صورة العنوان"), QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
+		this, QString::fromUtf8("اختيار صورة العنوان"),
+		QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
 		QString::fromUtf8("الصور (*.png *.jpg *.jpeg *.webp *.bmp *.gif);;كل الملفات (*.*)"));
-	if (filePath.isEmpty()) return;
+	if (filePath.isEmpty()) {
+		return;
+	}
 
 	const QString targetDir = QString::fromStdString(OBSWorkspaceManager::GetStyleFilePath("assets/images"));
 	if (!QDir().mkpath(targetDir)) {
-		QMessageBox::warning(this, QString::fromUtf8("تعذر حفظ الصورة"), QString::fromUtf8("لم أتمكن من إنشاء مجلد صور العناوين داخل أصول المشروع."));
+		QMessageBox::warning(this, QString::fromUtf8("تعذر حفظ الصورة"),
+				     QString::fromUtf8("لم أتمكن من إنشاء مجلد صور العناوين داخل أصول المشروع."));
 		return;
 	}
 
@@ -1682,21 +1797,27 @@ void TitleManagerDialog::onAddImageTitleClicked()
 	if (QFileInfo(filePath).canonicalFilePath() != QFileInfo(storedPath).canonicalFilePath()) {
 		int suffix = 1;
 		while (QFile::exists(storedPath)) {
-			storedPath = QDir(targetDir).filePath(
-				QString("%1_%2.%3").arg(sourceInfo.completeBaseName()).arg(suffix++).arg(sourceInfo.suffix()));
+			storedPath = QDir(targetDir).filePath(QString("%1_%2.%3")
+								      .arg(sourceInfo.completeBaseName())
+								      .arg(suffix++)
+								      .arg(sourceInfo.suffix()));
 		}
 		if (!QFile::copy(filePath, storedPath)) {
-			QMessageBox::warning(this, QString::fromUtf8("تعذر نسخ الصورة"), QString::fromUtf8("لم أتمكن من نسخ الصورة إلى مجلد أصول المشروع."));
+			QMessageBox::warning(this, QString::fromUtf8("تعذر نسخ الصورة"),
+					     QString::fromUtf8("لم أتمكن من نسخ الصورة إلى مجلد أصول المشروع."));
 			return;
 		}
 	}
 
 	QString label = sourceInfo.completeBaseName().trimmed();
-	if (label.isEmpty()) label = QString::fromUtf8("عنوان مصور");
+	if (label.isEmpty()) {
+		label = QString::fromUtf8("عنوان مصور");
+	}
 	QString uniqueLabel = label;
 	int index = 2;
-	while (findEntry(uniqueLabel))
+	while (findEntry(uniqueLabel)) {
 		uniqueLabel = QString::fromUtf8("%1 (صورة %2)").arg(label).arg(index++);
+	}
 
 	TitleEntry entry;
 	entry.isImage = true;
@@ -1709,7 +1830,8 @@ void TitleManagerDialog::onAddImageTitleClicked()
 	titlesData_.append(entry);
 	activeTitle_ = entry.text;
 	if (!SaveTitlesData(titlesData_, activeTitle_)) {
-		QMessageBox::warning(this, QString::fromUtf8("تعذر حفظ العنوان"), QString::fromUtf8("تم نسخ الصورة، لكن تعذر حفظها في قائمة العناوين."));
+		QMessageBox::warning(this, QString::fromUtf8("تعذر حفظ العنوان"),
+				     QString::fromUtf8("تم نسخ الصورة، لكن تعذر حفظها في قائمة العناوين."));
 		return;
 	}
 	ApplyTitleToOBS(entry.text);
@@ -1722,23 +1844,23 @@ void TitleManagerDialog::onDeleteTitleClicked()
 {
 	auto *entry = currentSelectedEntry();
 	if (!entry) {
-		QMessageBox::information(this, QString::fromUtf8("تنبيه"), QString::fromUtf8("يرجى تحديد العنوان الذي تريد حذفه من القائمة."));
+		QMessageBox::information(this, QString::fromUtf8("تنبيه"),
+					 QString::fromUtf8("يرجى تحديد العنوان الذي تريد حذفه من القائمة."));
 		return;
 	}
 
 	QString titleToDelete = entry->text;
 
 	if (titlesData_.size() <= 1) {
-		QMessageBox::warning(this, QString::fromUtf8("تنبيه"), QString::fromUtf8("لا يمكن حذف جميع العناوين، يجب أن يبقى عنوان واحد على الأقل."));
+		QMessageBox::warning(this, QString::fromUtf8("تنبيه"),
+				     QString::fromUtf8("لا يمكن حذف جميع العناوين، يجب أن يبقى عنوان واحد على الأقل."));
 		return;
 	}
 
 	QMessageBox::StandardButton reply = QMessageBox::question(
-		this,
-		QString::fromUtf8("تأكيد الحذف"),
+		this, QString::fromUtf8("تأكيد الحذف"),
 		QString::fromUtf8("هل أنت متأكد من حذف العنوان التالي نهائياً من القائمة؟\n\n« %1 »").arg(titleToDelete),
-		QMessageBox::Yes | QMessageBox::No,
-		QMessageBox::No);
+		QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 
 	if (reply != QMessageBox::Yes) {
 		return;
@@ -1755,7 +1877,8 @@ void TitleManagerDialog::onDeleteTitleClicked()
 	if (activeTitle_ == titleToDelete) {
 		if (!titlesData_.isEmpty()) {
 			activeTitle_ = titlesData_.first().fullTitle();
-			ApplyTitleToOBS(titlesData_.first().fullTitle(), titlesData_.first().fontFace, titlesData_.first().fontSize, titlesData_.first().isBold);
+			ApplyTitleToOBS(titlesData_.first().fullTitle(), titlesData_.first().fontFace,
+					titlesData_.first().fontSize, titlesData_.first().isBold);
 		}
 	}
 
@@ -1768,7 +1891,8 @@ void TitleManagerDialog::onApplyTempClicked()
 {
 	QString tempText = txtTempTitle_->text().trimmed();
 	if (tempText.isEmpty()) {
-		QMessageBox::information(this, QString::fromUtf8("تنبيه"), QString::fromUtf8("يرجى كتابة نص العنوان المؤقت أولاً."));
+		QMessageBox::information(this, QString::fromUtf8("تنبيه"),
+					 QString::fromUtf8("يرجى كتابة نص العنوان المؤقت أولاً."));
 		return;
 	}
 
@@ -1780,8 +1904,10 @@ void TitleManagerDialog::onApplyTempClicked()
 	lblCurrentActive_->setText(QString::fromUtf8("العنوان المعروض حالياً (مؤقت): ") + tempText);
 	emit titleChanged(tempText);
 
-	QMessageBox::information(this, QString::fromUtf8("تم تفعيل العنوان المؤقت"),
-	                         QString::fromUtf8("تم تطبيق العنوان المؤقت على شاشة البث بنجاح.\n\nملاحظة: هذا العنوان لن يُحفظ في قاعدة البيانات، وعند إعادة تشغيل البرنامج سيتم استعادة العنوان الأساسي تلقائياً."));
+	QMessageBox::information(
+		this, QString::fromUtf8("تم تفعيل العنوان المؤقت"),
+		QString::fromUtf8(
+			"تم تطبيق العنوان المؤقت على شاشة البث بنجاح.\n\nملاحظة: هذا العنوان لن يُحفظ في قاعدة البيانات، وعند إعادة تشغيل البرنامج سيتم استعادة العنوان الأساسي تلقائياً."));
 }
 
 void TitleManagerDialog::onCancelTempClicked()
