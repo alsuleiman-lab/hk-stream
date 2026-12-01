@@ -37,9 +37,9 @@ void RecycleBin::PurgeExpired()
 	int64_t now = QDateTime::currentSecsSinceEpoch();
 	size_t beforeCount = items_.size();
 
-	items_.erase(std::remove_if(items_.begin(), items_.end(), [now](const DeletedItem &it) {
-		return (now - it.deletedAt) > kRetentionSeconds;
-	}), items_.end());
+	items_.erase(std::remove_if(items_.begin(), items_.end(),
+				    [now](const DeletedItem &it) { return (now - it.deletedAt) > kRetentionSeconds; }),
+		     items_.end());
 
 	if (items_.size() != beforeCount) {
 		Save();
@@ -58,25 +58,31 @@ void RecycleBin::Load()
 	QByteArray data = f.readAll();
 	f.close();
 
-	if (data.startsWith("\xEF\xBB\xBF")) data.remove(0, 3);
+	if (data.startsWith("\xEF\xBB\xBF")) {
+		data.remove(0, 3);
+	}
 
 	QJsonDocument doc = QJsonDocument::fromJson(data);
-	if (!doc.isObject()) return;
+	if (!doc.isObject()) {
+		return;
+	}
 
 	QJsonArray arr = doc.object()["deleted_items"].toArray();
-	for (const auto &val : arr) {
-		if (!val.isObject()) continue;
+	for (const QJsonValue val : arr) {
+		if (!val.isObject()) {
+			continue;
+		}
 		QJsonObject o = val.toObject();
 
 		DeletedItem it;
-		it.id          = o["id"].toString().toStdString();
-		it.type        = o["type"].toString().toStdString();
-		it.name        = o["name"].toString().toStdString();
+		it.id = o["id"].toString().toStdString();
+		it.type = o["type"].toString().toStdString();
+		it.name = o["name"].toString().toStdString();
 		it.parentScene = o["parent_scene"].toString().toStdString();
 		it.workspaceId = o["workspace_id"].toString().toStdString();
-		it.deletedAt   = o["deleted_at"].toVariant().toLongLong();
-		it.jsonData    = o["json_data"].toString().toStdString();
-		it.extraJson   = o["extra_json"].toString().toStdString();
+		it.deletedAt = o["deleted_at"].toVariant().toLongLong();
+		it.jsonData = o["json_data"].toString().toStdString();
+		it.extraJson = o["extra_json"].toString().toStdString();
 
 		if (!it.id.empty() && !it.name.empty()) {
 			items_.push_back(std::move(it));
@@ -96,14 +102,14 @@ void RecycleBin::Save()
 	QJsonArray arr;
 	for (const auto &it : items_) {
 		QJsonObject o;
-		o["id"]           = QString::fromStdString(it.id);
-		o["type"]         = QString::fromStdString(it.type);
-		o["name"]         = QString::fromStdString(it.name);
+		o["id"] = QString::fromStdString(it.id);
+		o["type"] = QString::fromStdString(it.type);
+		o["name"] = QString::fromStdString(it.name);
 		o["parent_scene"] = QString::fromStdString(it.parentScene);
 		o["workspace_id"] = QString::fromStdString(it.workspaceId);
-		o["deleted_at"]   = static_cast<qint64>(it.deletedAt);
-		o["json_data"]    = QString::fromStdString(it.jsonData);
-		o["extra_json"]   = QString::fromStdString(it.extraJson);
+		o["deleted_at"] = static_cast<qint64>(it.deletedAt);
+		o["json_data"] = QString::fromStdString(it.jsonData);
+		o["extra_json"] = QString::fromStdString(it.extraJson);
 		arr.append(o);
 	}
 	root["deleted_items"] = arr;
@@ -116,12 +122,12 @@ void RecycleBin::Save()
 	}
 }
 
-void RecycleBin::AddDeletedScene(const std::string &sceneName,
-				const std::string &wsId,
-				const std::string &jsonData,
-				const std::string &extraJson)
+void RecycleBin::AddDeletedScene(const std::string &sceneName, const std::string &wsId, const std::string &jsonData,
+				 const std::string &extraJson)
 {
-	if (sceneName.empty()) return;
+	if (sceneName.empty()) {
+		return;
+	}
 
 	PurgeExpired();
 
@@ -133,13 +139,13 @@ void RecycleBin::AddDeletedScene(const std::string &sceneName,
 	}
 
 	DeletedItem it;
-	it.id          = "scene_" + std::to_string(now) + "_" + sceneName;
-	it.type        = "scene";
-	it.name        = sceneName;
+	it.id = "scene_" + std::to_string(now) + "_" + sceneName;
+	it.type = "scene";
+	it.name = sceneName;
 	it.workspaceId = wsId;
-	it.deletedAt   = now;
-	it.jsonData    = jsonData;
-	it.extraJson   = extraJson;
+	it.deletedAt = now;
+	it.jsonData = jsonData;
+	it.extraJson = extraJson;
 
 	items_.insert(items_.begin(), it);
 	Save();
@@ -147,36 +153,37 @@ void RecycleBin::AddDeletedScene(const std::string &sceneName,
 	blog(LOG_INFO, "[RecycleBin] Added deleted scene '%s' (retained for 24h)", sceneName.c_str());
 }
 
-void RecycleBin::AddDeletedSource(const std::string &sourceName,
-				 const std::string &parentScene,
-				 const std::string &jsonData,
-				 const std::string &extraJson)
+void RecycleBin::AddDeletedSource(const std::string &sourceName, const std::string &parentScene,
+				  const std::string &jsonData, const std::string &extraJson)
 {
-	if (sourceName.empty()) return;
+	if (sourceName.empty()) {
+		return;
+	}
 
 	PurgeExpired();
 
 	int64_t now = QDateTime::currentSecsSinceEpoch();
 	for (const auto &existing : items_) {
-		if (existing.type == "source" && existing.name == sourceName && existing.parentScene == parentScene && (now - existing.deletedAt) < 3) {
+		if (existing.type == "source" && existing.name == sourceName && existing.parentScene == parentScene &&
+		    (now - existing.deletedAt) < 3) {
 			return;
 		}
 	}
 
 	DeletedItem it;
-	it.id          = "source_" + std::to_string(now) + "_" + sourceName;
-	it.type        = "source";
-	it.name        = sourceName;
+	it.id = "source_" + std::to_string(now) + "_" + sourceName;
+	it.type = "source";
+	it.name = sourceName;
 	it.parentScene = parentScene;
-	it.deletedAt   = now;
-	it.jsonData    = jsonData;
-	it.extraJson   = extraJson;
+	it.deletedAt = now;
+	it.jsonData = jsonData;
+	it.extraJson = extraJson;
 
 	items_.insert(items_.begin(), it);
 	Save();
 	emit ItemsChanged();
-	blog(LOG_INFO, "[RecycleBin] Added deleted source '%s' from scene '%s' (retained for 24h)",
-	     sourceName.c_str(), parentScene.c_str());
+	blog(LOG_INFO, "[RecycleBin] Added deleted source '%s' from scene '%s' (retained for 24h)", sourceName.c_str(),
+	     parentScene.c_str());
 }
 
 std::vector<DeletedItem> RecycleBin::GetItems()
@@ -193,9 +200,7 @@ int RecycleBin::GetCount()
 
 bool RecycleBin::PermanentlyDeleteItem(const std::string &id)
 {
-	auto it = std::find_if(items_.begin(), items_.end(), [&id](const DeletedItem &i) {
-		return i.id == id;
-	});
+	auto it = std::find_if(items_.begin(), items_.end(), [&id](const DeletedItem &i) { return i.id == id; });
 	if (it != items_.end()) {
 		items_.erase(it);
 		Save();
@@ -214,9 +219,7 @@ void RecycleBin::ClearAll()
 
 bool RecycleBin::RestoreItem(const std::string &id, QString &errorMsg)
 {
-	auto it = std::find_if(items_.begin(), items_.end(), [&id](const DeletedItem &i) {
-		return i.id == id;
-	});
+	auto it = std::find_if(items_.begin(), items_.end(), [&id](const DeletedItem &i) { return i.id == id; });
 	if (it == items_.end()) {
 		errorMsg = "العنصر غير موجود في سلة المحذوفات.";
 		return false;
@@ -229,7 +232,8 @@ bool RecycleBin::RestoreItem(const std::string &id, QString &errorMsg)
 		obs_source_t *existing = obs_get_source_by_name(item.name.c_str());
 		if (existing) {
 			obs_source_release(existing);
-			errorMsg = QString("يوجد مشهد آخر بنفس الاسم '%1' حالياً.").arg(QString::fromStdString(item.name));
+			errorMsg =
+				QString("يوجد مشهد آخر بنفس الاسم '%1' حالياً.").arg(QString::fromStdString(item.name));
 			return false;
 		}
 
@@ -326,10 +330,18 @@ bool RecycleBin::RestoreItem(const std::string &id, QString &errorMsg)
 				QJsonObject o = doc.object();
 				struct obs_transform_info info;
 				obs_sceneitem_get_info2(newItem, &info);
-				if (o.contains("pos_x")) info.pos.x = (float)o["pos_x"].toDouble();
-				if (o.contains("pos_y")) info.pos.y = (float)o["pos_y"].toDouble();
-				if (o.contains("scale_x")) info.scale.x = (float)o["scale_x"].toDouble();
-				if (o.contains("scale_y")) info.scale.y = (float)o["scale_y"].toDouble();
+				if (o.contains("pos_x")) {
+					info.pos.x = (float)o["pos_x"].toDouble();
+				}
+				if (o.contains("pos_y")) {
+					info.pos.y = (float)o["pos_y"].toDouble();
+				}
+				if (o.contains("scale_x")) {
+					info.scale.x = (float)o["scale_x"].toDouble();
+				}
+				if (o.contains("scale_y")) {
+					info.scale.y = (float)o["scale_y"].toDouble();
+				}
 				obs_sceneitem_set_info2(newItem, &info);
 			}
 		}
@@ -340,8 +352,8 @@ bool RecycleBin::RestoreItem(const std::string &id, QString &errorMsg)
 		items_.erase(it);
 		Save();
 		emit ItemsChanged();
-		blog(LOG_INFO, "[RecycleBin] Successfully restored source '%s' to scene '%s'",
-		     item.name.c_str(), item.parentScene.c_str());
+		blog(LOG_INFO, "[RecycleBin] Successfully restored source '%s' to scene '%s'", item.name.c_str(),
+		     item.parentScene.c_str());
 		return true;
 	}
 
