@@ -64,7 +64,6 @@ AdvancedOutput::AdvancedOutput(OBSBasic *main_) : BasicOutputHandler(main_)
 	const char *streamAudioEncoder = config_get_string(main->Config(), "AdvOut", "AudioEncoder");
 	const char *recordEncoder = config_get_string(main->Config(), "AdvOut", "RecEncoder");
 	const char *recAudioEncoder = config_get_string(main->Config(), "AdvOut", "RecAudioEncoder");
-	const char *recFormat = config_get_string(main->Config(), "AdvOut", "RecFormat2");
 #ifdef __APPLE__
 	translate_macvth264_encoder(streamEncoder);
 	translate_macvth264_encoder(recordEncoder);
@@ -340,10 +339,6 @@ inline void AdvancedOutput::SetupRecording()
 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
 
-	const char *recFormat = config_get_string(main->Config(), "AdvOut", "RecFormat2");
-	(void)recFormat; // Always mp4
-	bool is_fragmented = false;
-	bool flv = false;
 	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
 
 	OBSDataAutoRelease settings = obs_data_create();
@@ -380,17 +375,17 @@ inline void AdvancedOutput::SetupRecording()
 		}
 	}
 
-		for (int i = 0; i < MAX_AUDIO_MIXES; i++) {
-			if ((tracks & (1 << i)) != 0) {
-				obs_output_set_audio_encoder(fileOutput, recordTrack[i], idx);
-				if (replayBuffer) {
-					obs_output_set_audio_encoder(replayBuffer, recordTrack[i], idx);
-				}
-				idx++;
+	for (int i = 0; i < MAX_AUDIO_MIXES; i++) {
+		if ((tracks & (1 << i)) != 0) {
+			obs_output_set_audio_encoder(fileOutput, recordTrack[i], idx);
+			if (replayBuffer) {
+				obs_output_set_audio_encoder(replayBuffer, recordTrack[i], idx);
 			}
+			idx++;
 		}
+	}
 
-		obs_data_set_string(settings, "muxer_settings", mux);
+	obs_data_set_string(settings, "muxer_settings", mux);
 
 	obs_data_set_string(settings, "path", path);
 	obs_output_update(fileOutput, settings);
