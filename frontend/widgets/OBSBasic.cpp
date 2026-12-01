@@ -138,8 +138,9 @@ std::once_flag saveOnceFlag;
 void WrapDockContentInScrollArea(QDockWidget *dock)
 {
 	QWidget *content = dock ? dock->widget() : nullptr;
-	if (!content || qobject_cast<QScrollArea *>(content))
+	if (!content || qobject_cast<QScrollArea *>(content)) {
 		return;
+	}
 
 	auto *scroll = new QScrollArea(dock);
 	scroll->setObjectName(dock->objectName() + QStringLiteral("Scroll"));
@@ -155,15 +156,17 @@ void ApplyActiveWorkspaceVideoConfig(config_t *config)
 {
 	const std::string path = OBSWorkspaceManager::GetWorkspaceFilePath("workspace.json");
 	OBSDataAutoRelease state = obs_data_create_from_json_file_safe(path.c_str(), "bak");
-	if (!state)
+	if (!state) {
 		return;
+	}
 
 	const char *activeId = obs_data_get_string(state, "active_workspace");
 	OBSDataArrayAutoRelease workspaces = obs_data_get_array(state, "workspaces");
 	for (size_t i = 0, count = obs_data_array_count(workspaces); i < count; i++) {
 		OBSDataAutoRelease workspace = obs_data_array_item(workspaces, i);
-		if (strcmp(obs_data_get_string(workspace, "id"), activeId) != 0)
+		if (strcmp(obs_data_get_string(workspace, "id"), activeId) != 0) {
 			continue;
+		}
 
 		OBSDataAutoRelease video = obs_data_get_obj(workspace, "video");
 		const uint64_t baseCX = obs_data_get_int(video, "base_cx");
@@ -172,8 +175,9 @@ void ApplyActiveWorkspaceVideoConfig(config_t *config)
 		const uint64_t outputCY = obs_data_get_int(video, "output_cy");
 		const uint64_t fpsNum = obs_data_get_int(video, "fps_num");
 		const uint64_t fpsDen = obs_data_get_int(video, "fps_den");
-		if (!baseCX || !baseCY || !outputCX || !outputCY || !fpsNum || !fpsDen)
+		if (!baseCX || !baseCY || !outputCX || !outputCY || !fpsNum || !fpsDen) {
 			return;
+		}
 
 		config_set_uint(config, "Video", "BaseCX", baseCX);
 		config_set_uint(config, "Video", "BaseCY", baseCY);
@@ -205,14 +209,16 @@ bool ParseWorkspaceSceneVariant(const std::string &name, WorkspaceSceneVariant &
 {
 	const size_t workspaceStart = name.find("[WS:");
 	const size_t sizeStart = name.find("[SIZE:");
-	if (workspaceStart == std::string::npos || sizeStart == std::string::npos || sizeStart <= workspaceStart)
+	if (workspaceStart == std::string::npos || sizeStart == std::string::npos || sizeStart <= workspaceStart) {
 		return false;
+	}
 	const size_t workspaceEnd = name.find(']', workspaceStart);
 	const size_t sizeEnd = name.find(']', sizeStart);
 	const size_t xPos = name.find('x', sizeStart + 6);
 	if (workspaceEnd == std::string::npos || sizeEnd == std::string::npos || xPos == std::string::npos ||
-	    xPos >= sizeEnd || xPos == sizeStart + 6 || xPos + 1 == sizeEnd)
+	    xPos >= sizeEnd || xPos == sizeStart + 6 || xPos + 1 == sizeEnd) {
 		return false;
+	}
 	try {
 		variant.workspaceId = name.substr(workspaceStart + 4, workspaceEnd - workspaceStart - 4);
 		variant.width = static_cast<uint32_t>(std::stoul(name.substr(sizeStart + 6, xPos - sizeStart - 6)));
@@ -239,10 +245,12 @@ bool FindMatchingSceneItems(obs_scene_t *scene, obs_sceneitem_t *item, void *par
 	auto &search = *static_cast<MatchingSceneItems *>(param);
 	obs_source_t *source = obs_sceneitem_get_source(item);
 	const char *name = source ? obs_source_get_name(source) : nullptr;
-	if (name && OBSWorkspaceManager::GetLogicalSourceName(name) == search.logicalSource)
+	if (name && OBSWorkspaceManager::GetLogicalSourceName(name) == search.logicalSource) {
 		search.items.push_back(item);
-	if (obs_sceneitem_is_group(item))
+	}
+	if (obs_sceneitem_is_group(item)) {
 		obs_sceneitem_group_enum_items(item, FindMatchingSceneItems, param);
+	}
 	UNUSED_PARAMETER(scene);
 	return true;
 }
@@ -254,12 +262,13 @@ bool FindSceneItemIdentity(obs_scene_t *scene, obs_sceneitem_t *item, void *para
 		search.found = true;
 		return false;
 	}
-	if (obs_sceneitem_is_group(item))
+	if (obs_sceneitem_is_group(item)) {
 		obs_sceneitem_group_enum_items(item, FindSceneItemIdentity, param);
+	}
 	UNUSED_PARAMETER(scene);
 	return !search.found;
 }
-}
+} // namespace
 
 extern void setupDockAction(QDockWidget *dock);
 
@@ -310,7 +319,8 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	sourceSmartFrameButton_ = new QPushButton(ui->contextSubContainer);
 	sourceSmartFrameButton_->setObjectName("sourceSmartFrameButton");
 	sourceSmartFrameButton_->setText(QString::fromUtf8("إطار ذكي"));
-	sourceSmartFrameButton_->setToolTip(QString::fromUtf8("تثبيت العنصر داخل إطار محدد تلقائياً (Smart Bounding Frame)"));
+	sourceSmartFrameButton_->setToolTip(
+		QString::fromUtf8("تثبيت العنصر داخل إطار محدد تلقائياً (Smart Bounding Frame)"));
 	sourceSmartFrameButton_->setCheckable(true);
 	sourceSmartFrameButton_->setCursor(Qt::PointingHandCursor);
 	sourceSmartFrameButton_->setFixedHeight(22);
@@ -344,10 +354,11 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 
 	connect(sourceSmartFrameButton_, &QPushButton::clicked, this, [this](bool) {
 		OBSSceneItem item = GetCurrentSceneItem();
-		if (item && obs_sceneitem_get_bounds_type(item) != OBS_BOUNDS_NONE)
+		if (item && obs_sceneitem_get_bounds_type(item) != OBS_BOUNDS_NONE) {
 			ToggleSmartFrame(item, OBS_BOUNDS_NONE);
-		else
+		} else {
 			ToggleSmartFrame(item, OBS_BOUNDS_SCALE_INNER);
+		}
 	});
 
 	/* Initialize Scene Burst Snapshot Button in Context Bar */
@@ -387,9 +398,8 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 		ui->horizontalLayout_5->addWidget(sceneBurstSnapshotButton_);
 	}
 
-	connect(sceneBurstSnapshotButton_, &QPushButton::clicked, this, [this](bool) {
-		TriggerSceneBurstSnapshots(3, 1000);
-	});
+	connect(sceneBurstSnapshotButton_, &QPushButton::clicked, this,
+		[this](bool) { TriggerSceneBurstSnapshots(3, 1000); });
 
 	/* Set up streaming connections */
 	connect(
@@ -556,8 +566,9 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 
 		if (isFullscreenCanvas_ && floatingCanvasCloseBtn_ && floatingCanvasCloseBtn_->isVisible()) {
 			int btnX = ui->preview->width() - floatingCanvasCloseBtn_->width() - 30;
-			if (btnX < 20)
+			if (btnX < 20) {
 				btnX = 20;
+			}
 			floatingCanvasCloseBtn_->move(btnX, 25);
 			floatingCanvasCloseBtn_->raise();
 		}
@@ -1332,7 +1343,7 @@ void OBSBasic::OBSInit()
 	{
 		ProfileScope("OBSWorkspaceManager::Load (init)");
 		workspaceManager_->Load(wsPath, activeCollection.getFilePathString(),
-					 OBSWorkspaceManager::GetProjectFilePath(activeCollection.getFileName()));
+					OBSWorkspaceManager::GetProjectFilePath(activeCollection.getFileName()));
 	}
 	const OBSWorkspace *activeWs = workspaceManager_->GetActive();
 	if (activeWs) {
@@ -1351,8 +1362,8 @@ void OBSBasic::OBSInit()
 	connect(this, &OBSBasic::StreamingStopped, obsHeader_, &OBSHeader::onStreamStopped);
 	connect(this, &OBSBasic::RecordingStarted, obsHeader_, &OBSHeader::onRecordStarted);
 	connect(this, &OBSBasic::RecordingStopped, obsHeader_, &OBSHeader::onRecordStopped);
-	connect(this, &OBSBasic::RecordingPaused,  obsHeader_, &OBSHeader::onRecordPaused);
-	connect(this, &OBSBasic::RecordingUnpaused,obsHeader_, &OBSHeader::onRecordUnpaused);
+	connect(this, &OBSBasic::RecordingPaused, obsHeader_, &OBSHeader::onRecordPaused);
+	connect(this, &OBSBasic::RecordingUnpaused, obsHeader_, &OBSHeader::onRecordUnpaused);
 	connect(this, &OBSBasic::VirtualCamStarted, obsHeader_, &OBSHeader::onVCamStarted);
 	connect(this, &OBSBasic::VirtualCamStopped, obsHeader_, &OBSHeader::onVCamStopped);
 
@@ -1410,7 +1421,9 @@ void OBSBasic::OBSInit()
 
 	auto applyTemp = [this, titleSelector]() {
 		const QString text = txtTempTitle_->text().trimmed();
-		if (text.isEmpty()) return;
+		if (text.isEmpty()) {
+			return;
+		}
 		TitleManagerDialog::ApplyTemporaryTitleToOBS(text);
 		UpdateTitleQuickCombo();
 		titleSelector->hidePopup();
@@ -1441,26 +1454,32 @@ void OBSBasic::OBSInit()
 		const auto entries = TitleManagerDialog::LoadTitlesData();
 		for (const auto &entry : entries) {
 			if (entry.text.trimmed() == activeTitle) {
-				TitleManagerDialog::ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize, entry.isBold);
+				TitleManagerDialog::ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize,
+								    entry.isBold);
 				break;
 			}
 		}
 	}
 	connect(titleQuickCombo_, QOverload<int>::of(&QComboBox::activated), this, [this](int index) {
-		if (index < 0) return;
+		if (index < 0) {
+			return;
+		}
 		QString selected = titleQuickCombo_->itemData(index).toString();
 		if (selected.isEmpty()) {
 			selected = titleQuickCombo_->itemText(index);
 		}
 		selected = selected.trimmed();
-		if (selected.isEmpty()) return;
+		if (selected.isEmpty()) {
+			return;
+		}
 
 		TitleManagerDialog::RestoreTemporaryTitleFromOBS();
 		const auto entries = TitleManagerDialog::LoadTitlesData();
 		bool applied = false;
 		for (const auto &entry : entries) {
 			if (entry.text.trimmed() == selected) {
-				TitleManagerDialog::ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize, entry.isBold);
+				TitleManagerDialog::ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize,
+								    entry.isBold);
 				TitleManagerDialog::SaveTitlesData(entries, entry.text);
 				applied = true;
 				break;
@@ -1469,23 +1488,25 @@ void OBSBasic::OBSInit()
 		if (!applied) {
 			TitleManagerDialog::ApplyTitleToOBS(selected);
 		}
-		if (txtTempTitle_) txtTempTitle_->clear();
+		if (txtTempTitle_) {
+			txtTempTitle_->clear();
+		}
 		UpdateTitleQuickCombo();
 	});
 
 	ui->verticalLayout_17->insertWidget(0, sourceTabWidget);
 
-	connect(sourceCategoryFilter_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
-		FilterSourcesByCategory(idx);
-	});
+	connect(sourceCategoryFilter_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+		[this](int idx) { FilterSourcesByCategory(idx); });
 	// Scene changes reset/repopulate the source model without changing the
 	// category combo. Reapply the active filter after the new rows are in place,
 	// otherwise sources from the other category briefly (or indefinitely) show.
 	if (QAbstractItemModel *sourceModel = ui->sources->model()) {
 		auto refreshCategoryFilter = [this]() {
 			QTimer::singleShot(0, this, [this]() {
-				if (sourceCategoryFilter_)
+				if (sourceCategoryFilter_) {
 					FilterSourcesByCategory(sourceCategoryFilter_->currentIndex());
+				}
 			});
 		};
 		connect(sourceModel, &QAbstractItemModel::modelReset, this, refreshCategoryFilter);
@@ -1536,7 +1557,6 @@ void OBSBasic::OBSInit()
 
 	/* Setup and populate Workspaces Menu in the top menubar */
 	SetupWorkspaceMenu();
-
 
 	/* Show the main window, unless the tray icon isn't available
 	 * or neither the setting nor flag for starting minimized is set. */
@@ -1644,15 +1664,17 @@ void OBSBasic::OBSInit()
 	dockStateSaveTimer_->setSingleShot(true);
 	dockStateSaveTimer_->setInterval(750);
 	connect(dockStateSaveTimer_, &QTimer::timeout, this, &OBSBasic::SaveDockState);
-	for (QDockWidget *dock : findChildren<QDockWidget *>())
+	for (QDockWidget *dock : findChildren<QDockWidget *>()) {
 		TrackDockForPersistence(dock);
+	}
 	connect(this, &QMainWindow::tabifiedDockWidgetActivated, this,
 		[this](QDockWidget *) { ScheduleDockStateSave(); });
 	QTimer::singleShot(0, this, [this]() {
 		ClampFloatingDockWidgets();
 		QTimer::singleShot(750, this, [this]() {
-			if (dockStateRestoreFailed_)
+			if (dockStateRestoreFailed_) {
 				lastSavedDockState_ = saveState();
+			}
 			dockStatePersistenceReady_ = true;
 			SaveDockState();
 		});
@@ -1686,7 +1708,6 @@ void OBSBasic::OBSInit()
 	disableColorSpaceConversion(this);
 #endif
 
-	bool has_last_version = config_has_user_value(App()->GetAppConfig(), "General", "LastVersion");
 	bool first_run = config_get_bool(App()->GetUserConfig(), "General", "FirstRun");
 
 	if (!first_run) {
@@ -1780,7 +1801,6 @@ void OBSBasic::OBSInit()
 	App()->CloseStartupSplash();
 
 	App()->handlePluginLoadState();
-
 }
 
 void OBSBasic::OnFirstLoad()
@@ -2281,8 +2301,9 @@ void OBSBasic::saveAll()
 {
 	if (!dockStatePersistenceReady_) {
 		dockStatePersistenceReady_ = true;
-		if (dockStateRestoreFailed_)
+		if (dockStateRestoreFailed_) {
 			lastSavedDockState_ = saveState();
+		}
 	}
 	SaveDockState();
 
@@ -2376,8 +2397,9 @@ void OBSBasic::closeWindow()
 	if (!closeAfterOutputsStop_) {
 		closeAfterOutputsStop_ = true;
 		disableOutputsRef++;
-		if ((outputHandler && outputHandler->Active()) || MultiStreamManager::Instance().HasActiveOutputs())
+		if ((outputHandler && outputHandler->Active()) || MultiStreamManager::Instance().HasActiveOutputs()) {
 			blog(LOG_INFO, "[HK Stream] Finishing output data before closing");
+		}
 		if (outputHandler) {
 			if (outputHandler->StreamingActive() || outputHandler->delayActive) {
 				StopStreaming();
@@ -2394,9 +2416,9 @@ void OBSBasic::closeWindow()
 	MultiStreamManager::Instance().StopAllOutputs();
 
 	const bool outputsPending = outputHandler &&
-		(outputHandler->StreamingActive() || outputHandler->delayActive ||
-		 outputHandler->RecordingActive() || outputHandler->ReplayBufferActive() ||
-		 obs_output_active(outputHandler->secondaryFileOutput));
+				    (outputHandler->StreamingActive() || outputHandler->delayActive ||
+				     outputHandler->RecordingActive() || outputHandler->ReplayBufferActive() ||
+				     obs_output_active(outputHandler->secondaryFileOutput));
 	if (outputsPending || MultiStreamManager::Instance().HasActiveOutputs()) {
 		QTimer::singleShot(100, this, &OBSBasic::closeWindow);
 		return;
@@ -2571,9 +2593,6 @@ void OBSBasic::UpdateTitleBar()
 {
 	stringstream name;
 
-	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
-	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
-
 	name << "HK Stream";
 	if (workspaceManager_ && workspaceManager_->GetActive()) {
 		name << " - [" << workspaceManager_->GetActive()->name << "]";
@@ -2661,7 +2680,8 @@ void OBSBasic::OnEvent(enum obs_frontend_event event)
 		const auto entries = TitleManagerDialog::LoadTitlesData();
 		for (const auto &entry : entries) {
 			if (entry.text.trimmed() == activeTitle) {
-				TitleManagerDialog::ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize, entry.isBold);
+				TitleManagerDialog::ApplyTitleToOBS(entry.text, entry.fontFace, entry.fontSize,
+								    entry.isBold);
 				break;
 			}
 		}
@@ -2720,14 +2740,17 @@ void OBSBasic::on_actionOpenPluginManager_triggered()
 
 bool OBSBasic::ApplyActiveWorkspaceFps(uint32_t num, uint32_t den)
 {
-	if (!workspaceManager_ || num == 0 || den == 0)
+	if (!workspaceManager_ || num == 0 || den == 0) {
 		return false;
-	if ((outputHandler && outputHandler->Active()) || MultiStreamManager::Instance().HasActiveOutputs())
+	}
+	if ((outputHandler && outputHandler->Active()) || MultiStreamManager::Instance().HasActiveOutputs()) {
 		return false;
+	}
 	const OBSWorkspace *active = workspaceManager_->GetActive();
 	OBSWorkspace *ws = active ? workspaceManager_->GetById(active->id) : nullptr;
-	if (!ws)
+	if (!ws) {
 		return false;
+	}
 	ws->video.fps_num = num;
 	ws->video.fps_den = den;
 	workspaceManager_->Save();
@@ -2763,14 +2786,16 @@ void OBSBasic::ApplyWorkspaceVideo(const OBSWorkspace &ws)
 			       current.fps_den == fpsDen;
 
 	int ret = unchanged ? OBS_VIDEO_SUCCESS : ResetVideo();
-	blog(LOG_INFO, "[Workspaces] ResetVideo for workspace '%s': %ux%u -> %s %d", ws.name.c_str(),
-	     ws.video.base_cx, ws.video.base_cy, unchanged ? "unchanged" : "ret", ret);
+	blog(LOG_INFO, "[Workspaces] ResetVideo for workspace '%s': %ux%u -> %s %d", ws.name.c_str(), ws.video.base_cx,
+	     ws.video.base_cy, unchanged ? "unchanged" : "ret", ret);
 
 	// Filter ui->scenes to only show scenes belonging to the active workspace
 	if (ui->scenes) {
 		for (int i = 0; i < ui->scenes->count(); ++i) {
 			QListWidgetItem *it = ui->scenes->item(i);
-			if (!it) continue;
+			if (!it) {
+				continue;
+			}
 			std::string sName = QT_TO_UTF8(it->text());
 			bool inWorkspace = std::find(ws.scenes.begin(), ws.scenes.end(), sName) != ws.scenes.end();
 			ui->scenes->setRowHidden(i, !inWorkspace);
@@ -2782,7 +2807,7 @@ void OBSBasic::ApplyWorkspaceVideo(const OBSWorkspace &ws)
 	std::string curName = curScene ? obs_source_get_name(curScene) : "";
 	const std::string logicalCurName = OBSWorkspaceManager::GetLogicalSceneName(curName);
 	const bool curInWs = !logicalCurName.empty() &&
-		std::find(ws.scenes.begin(), ws.scenes.end(), logicalCurName) != ws.scenes.end();
+			     std::find(ws.scenes.begin(), ws.scenes.end(), logicalCurName) != ws.scenes.end();
 
 	// Resolution resets used to treat the tagged per-size backing scene as a
 	// foreign scene and fall back to the untagged logical scene. That put edits
@@ -2790,8 +2815,9 @@ void OBSBasic::ApplyWorkspaceVideo(const OBSWorkspace &ws)
 	// into every other format. Always keep the active logical scene bound to its
 	// own workspace + exact-resolution backing scene after ResetVideo().
 	std::string logicalTarget = curInWs ? logicalCurName : ws.active_scene;
-	if (logicalTarget.empty() && !ws.scenes.empty())
+	if (logicalTarget.empty() && !ws.scenes.empty()) {
 		logicalTarget = ws.scenes.front();
+	}
 	if (!curInWs && logicalTarget.empty() && ui->scenes) {
 		for (int i = 0; i < ui->scenes->count(); ++i) {
 			if (!ui->scenes->isRowHidden(i)) {
@@ -2811,13 +2837,14 @@ void OBSBasic::ApplyWorkspaceVideo(const OBSWorkspace &ws)
 		{
 			ProfileScope("OBSWorkspaceManager::GetOrCreateBackingScene");
 			backingName = OBSWorkspaceManager::GetOrCreateBackingScene(logicalTarget, aspect, ws.id,
-										    ws.video.base_cx, ws.video.base_cy);
+										   ws.video.base_cx, ws.video.base_cy);
 		}
 		obs_source_t *targetScene = obs_get_source_by_name(backingName.c_str());
 		if (targetScene) {
 			ProfileScope("OBSBasic::SetCurrentScene (workspace)");
-			if (curName != backingName)
+			if (curName != backingName) {
 				SetCurrentScene(targetScene, true);
+			}
 			obs_source_release(targetScene);
 		}
 		workspaceBackingName = backingName;
@@ -2840,8 +2867,9 @@ void OBSBasic::ApplyWorkspaceVideo(const OBSWorkspace &ws)
 	if (!workspaceBackingName.empty()) {
 		OBSSourceAutoRelease backingScene = obs_get_source_by_name(workspaceBackingName.c_str());
 		OBSSource shownScene = GetCurrentSceneSource();
-		if (backingScene && shownScene.Get() != backingScene.Get())
+		if (backingScene && shownScene.Get() != backingScene.Get()) {
 			SetCurrentScene(backingScene.Get(), true);
+		}
 	}
 
 	if (sourceCategoryFilter_) {
@@ -2890,23 +2918,27 @@ void OBSBasic::ApplyWorkspaceVideo(const OBSWorkspace &ws)
 			return state.scenes * 1000003u + state.items;
 		};
 		const size_t before = sceneFingerprint();
-		for (const char *lessonScene : {"درس", "درس شاشة فقط"})
+		for (const char *lessonScene : {"درس", "درس شاشة فقط"}) {
 			OBSWorkspaceManager::GetOrCreateBackingScene(lessonScene, "16:9", "ws_lesson", 1920, 1080);
+		}
 		lessonBackingsRepairedFor = collectionKey;
 		lessonBackingsChecked = sceneFingerprint() != before;
 	}
 
 	const bool cameraCropMigrated = OBSWorkspaceManager::MigrateSharedCameraCropToSceneItems();
-	if (lessonBackingsChecked || cameraCropMigrated)
+	if (lessonBackingsChecked || cameraCropMigrated) {
 		SaveProject();
+	}
 }
 
 void OBSBasic::RestoreStreamSessionWorkspaceVideo()
 {
-	if (!streamSessionVideoOverrideActive_)
+	if (!streamSessionVideoOverrideActive_) {
 		return;
-	if (outputHandler && outputHandler->Active())
+	}
+	if (outputHandler && outputHandler->Active()) {
 		return; // A linked recording can outlive the stream; restore after its stop callback.
+	}
 	if (MultiStreamManager::Instance().HasActiveOutputs()) {
 		QTimer::singleShot(100, this, &OBSBasic::RestoreStreamSessionWorkspaceVideo);
 		return;
@@ -2918,8 +2950,9 @@ void OBSBasic::RestoreStreamSessionWorkspaceVideo()
 		const OBSWorkspace *active = workspaceManager_->GetActive();
 		if (workspace && active && active->id == streamSessionWorkspaceId_) {
 			ApplyWorkspaceVideo(*workspace);
-			if (workspacePanel_)
+			if (workspacePanel_) {
 				workspacePanel_->RefreshAll();
+			}
 		}
 	}
 	streamSessionWorkspaceId_.clear();
@@ -2927,16 +2960,22 @@ void OBSBasic::RestoreStreamSessionWorkspaceVideo()
 
 void OBSBasic::FilterSourcesByCategory(int tabIndex)
 {
-	if (!workspaceManager_ || !ui->sources) return;
-	if (tabIndex < 0 && sourceCategoryFilter_)
+	if (!workspaceManager_ || !ui->sources) {
+		return;
+	}
+	if (tabIndex < 0 && sourceCategoryFilter_) {
 		tabIndex = sourceCategoryFilter_->currentIndex();
+	}
 
 	const OBSWorkspace *active = workspaceManager_->GetActive();
-	if (!active) return;
+	if (!active) {
+		return;
+	}
 
 	// 0: all, 1: core, 2: variable, 3: audio-only.
-	if (tabIndex != 3)
+	if (tabIndex != 3) {
 		sourceEditingCategory_ = tabIndex;
+	}
 	const int editingCategory = sourceEditingCategory_;
 
 	if (sourceLockNotice_) {
@@ -2955,15 +2994,23 @@ void OBSBasic::FilterSourcesByCategory(int tabIndex)
 		sourceLockNotice_->style()->polish(sourceLockNotice_);
 	}
 
-	if (!ui->sources->model()) return;
+	if (!ui->sources->model()) {
+		return;
+	}
 	int rowCount = ui->sources->model()->rowCount();
 	for (int i = 0; i < rowCount; ++i) {
 		OBSSceneItem item = ui->sources->Get(i);
-		if (!item) continue;
+		if (!item) {
+			continue;
+		}
 		obs_source_t *src = obs_sceneitem_get_source(item);
-		if (!src) continue;
+		if (!src) {
+			continue;
+		}
 		const char *srcName = obs_source_get_name(src);
-		if (!srcName) continue;
+		if (!srcName) {
+			continue;
+		}
 		const int category = workspaceManager_->GetSourceCategory(active->id, srcName);
 		const bool isAudio = (obs_source_get_output_flags(src) & OBS_SOURCE_AUDIO) != 0;
 		const bool show = tabIndex == 0 || (tabIndex == 1 && category == 0) ||
@@ -2972,11 +3019,13 @@ void OBSBasic::FilterSourcesByCategory(int tabIndex)
 		// Reapply category locks on every switch. This also clears stale locks left
 		// by the previous filter state after restarting the application.
 		const bool belongsToEditableCategory = editingCategory == 0 ||
-			(editingCategory == 1 && category == 0) || (editingCategory == 2 && category == 1);
+						       (editingCategory == 1 && category == 0) ||
+						       (editingCategory == 2 && category == 1);
 		const bool lockedByCategory = !belongsToEditableCategory;
 		obs_sceneitem_set_locked(item, lockedByCategory);
-		if (lockedByCategory && obs_sceneitem_selected(item))
+		if (lockedByCategory && obs_sceneitem_selected(item)) {
 			obs_sceneitem_select(item, false);
+		}
 		ui->sources->setRowHidden(i, !show);
 	}
 	RefreshInteractiveSourceSelectors();
@@ -2984,16 +3033,19 @@ void OBSBasic::FilterSourcesByCategory(int tabIndex)
 
 void OBSBasic::RefreshSourceCategoryState()
 {
-	if (workspacePanel_)
+	if (workspacePanel_) {
 		workspacePanel_->UpdateSmartDirectorConfig();
-	if (sourceCategoryFilter_)
+	}
+	if (sourceCategoryFilter_) {
 		FilterSourcesByCategory(sourceCategoryFilter_->currentIndex());
+	}
 }
 
 bool OBSBasic::IsVariableSourceInActiveWorkspace(obs_source_t *source) const
 {
-	if (!source || !workspaceManager_)
+	if (!source || !workspaceManager_) {
 		return false;
+	}
 	const OBSWorkspace *active = workspaceManager_->GetActive();
 	const char *sourceName = obs_source_get_name(source);
 	return active && sourceName && workspaceManager_->GetSourceCategory(active->id, sourceName) == 1;
@@ -3001,25 +3053,28 @@ bool OBSBasic::IsVariableSourceInActiveWorkspace(obs_source_t *source) const
 
 bool OBSBasic::IsCurrentSceneInteractive()
 {
-	if (!workspaceManager_)
+	if (!workspaceManager_) {
 		return false;
+	}
 	const OBSWorkspace *active = workspaceManager_->GetActive();
 	OBSSource currentScene = GetCurrentSceneSource();
 	const char *sceneName = currentScene ? obs_source_get_name(currentScene) : nullptr;
-	return active && sceneName && workspaceManager_->IsInteractiveScene(
-		active->id, OBSWorkspaceManager::GetLogicalSceneName(sceneName));
+	return active && sceneName &&
+	       workspaceManager_->IsInteractiveScene(active->id, OBSWorkspaceManager::GetLogicalSceneName(sceneName));
 }
 
 bool OBSBasic::IsInteractiveSourceForCurrentScene(obs_source_t *source)
 {
-	if (!source || !workspaceManager_)
+	if (!source || !workspaceManager_) {
 		return false;
+	}
 	const OBSWorkspace *active = workspaceManager_->GetActive();
 	OBSSource currentScene = GetCurrentSceneSource();
 	const char *sceneName = currentScene ? obs_source_get_name(currentScene) : nullptr;
 	const char *sourceName = obs_source_get_name(source);
-	if (!active || !sceneName || !sourceName)
+	if (!active || !sceneName || !sourceName) {
 		return false;
+	}
 	const std::string logicalScene = OBSWorkspaceManager::GetLogicalSceneName(sceneName);
 	const std::string logicalSource = OBSWorkspaceManager::GetLogicalSourceName(sourceName);
 	return workspaceManager_->GetInteractiveSource(active->id, logicalScene) == logicalSource;
@@ -3027,94 +3082,109 @@ bool OBSBasic::IsInteractiveSourceForCurrentScene(obs_source_t *source)
 
 bool OBSBasic::CanSelectInteractiveSourceForCurrentScene()
 {
-	if (!workspaceManager_)
+	if (!workspaceManager_) {
 		return false;
+	}
 	const OBSWorkspace *active = workspaceManager_->GetActive();
 	OBSSource currentScene = GetCurrentSceneSource();
 	const char *sceneName = currentScene ? obs_source_get_name(currentScene) : nullptr;
-	if (!active || !sceneName)
+	if (!active || !sceneName) {
 		return false;
+	}
 
 	const std::string logicalScene = OBSWorkspaceManager::GetLogicalSceneName(sceneName);
 	if (workspaceManager_->IsBaseScene(active->id, logicalScene) ||
-	    std::find(active->scenes.begin(), active->scenes.end(), logicalScene) == active->scenes.end())
+	    std::find(active->scenes.begin(), active->scenes.end(), logicalScene) == active->scenes.end()) {
 		return false;
+	}
 
 	auto isValidFallback = [&](const std::string &candidate) {
 		return !candidate.empty() && candidate != logicalScene &&
-			std::find(active->scenes.begin(), active->scenes.end(), candidate) != active->scenes.end() &&
-			!workspaceManager_->IsInteractiveScene(active->id, candidate);
+		       std::find(active->scenes.begin(), active->scenes.end(), candidate) != active->scenes.end() &&
+		       !workspaceManager_->IsInteractiveScene(active->id, candidate);
 	};
-	if (workspaceManager_->IsInteractiveScene(active->id, logicalScene))
+	if (workspaceManager_->IsInteractiveScene(active->id, logicalScene)) {
 		return isValidFallback(workspaceManager_->GetInteractiveFallbackScene(active->id, logicalScene));
-	if (isValidFallback(workspaceManager_->GetBaseScene(active->id)))
+	}
+	if (isValidFallback(workspaceManager_->GetBaseScene(active->id))) {
 		return true;
+	}
 	return std::any_of(active->scenes.begin(), active->scenes.end(), isValidFallback);
 }
 
 bool OBSBasic::SetInteractiveSourceForCurrentScene(obs_source_t *source)
 {
-	if (!source || !IsVariableSourceInActiveWorkspace(source) || !CanSelectInteractiveSourceForCurrentScene())
+	if (!source || !IsVariableSourceInActiveWorkspace(source) || !CanSelectInteractiveSourceForCurrentScene()) {
 		return false;
+	}
 	const OBSWorkspace *active = workspaceManager_->GetActive();
 	OBSSource currentScene = GetCurrentSceneSource();
 	const char *sceneName = currentScene ? obs_source_get_name(currentScene) : nullptr;
 	const char *sourceName = obs_source_get_name(source);
-	if (!active || !sceneName || !sourceName)
+	if (!active || !sceneName || !sourceName) {
 		return false;
+	}
 
 	const std::string logicalScene = OBSWorkspaceManager::GetLogicalSceneName(sceneName);
 	const std::string logicalSource = OBSWorkspaceManager::GetLogicalSourceName(sourceName);
-	const std::string conflictingScene = workspaceManager_->FindConflictSceneForSource(
-		active->id, logicalSource, logicalScene);
+	const std::string conflictingScene =
+		workspaceManager_->FindConflictSceneForSource(active->id, logicalSource, logicalScene);
 	if (!conflictingScene.empty()) {
 		QMessageBox::warning(this, QString::fromUtf8("المصدر التفاعلي"),
-			QString::fromUtf8("هذا المصدر مرتبط مسبقًا بالمشهد «%1».")
-				.arg(QString::fromStdString(conflictingScene)));
+				     QString::fromUtf8("هذا المصدر مرتبط مسبقًا بالمشهد «%1».")
+					     .arg(QString::fromStdString(conflictingScene)));
 		return false;
 	}
 	std::string fallbackScene;
-	if (workspaceManager_->IsInteractiveScene(active->id, logicalScene))
+	if (workspaceManager_->IsInteractiveScene(active->id, logicalScene)) {
 		fallbackScene = workspaceManager_->GetInteractiveFallbackScene(active->id, logicalScene);
-	else {
+	} else {
 		const std::string baseScene = workspaceManager_->GetBaseScene(active->id);
 		if (baseScene != logicalScene &&
 		    std::find(active->scenes.begin(), active->scenes.end(), baseScene) != active->scenes.end() &&
-		    !workspaceManager_->IsInteractiveScene(active->id, baseScene))
+		    !workspaceManager_->IsInteractiveScene(active->id, baseScene)) {
 			fallbackScene = baseScene;
-		else {
+		} else {
 			for (const std::string &candidate : active->scenes) {
-				if (candidate != logicalScene && !workspaceManager_->IsInteractiveScene(active->id, candidate)) {
+				if (candidate != logicalScene &&
+				    !workspaceManager_->IsInteractiveScene(active->id, candidate)) {
 					fallbackScene = candidate;
 					break;
 				}
 			}
 		}
 	}
-	if (fallbackScene.empty())
+	if (fallbackScene.empty()) {
 		return false;
+	}
 
 	const std::string workspaceId = active->id;
 	workspaceManager_->SetInteractiveScene(workspaceId, logicalScene, logicalSource, fallbackScene);
-	if (workspaceManager_->GetInteractiveSource(workspaceId, logicalScene) != logicalSource)
+	if (workspaceManager_->GetInteractiveSource(workspaceId, logicalScene) != logicalSource) {
 		return false;
-	if (workspacePanel_)
+	}
+	if (workspacePanel_) {
 		workspacePanel_->UpdateSmartDirectorConfig();
-	if (workspacePanel_)
+	}
+	if (workspacePanel_) {
 		workspacePanel_->RefreshAll();
+	}
 	RefreshInteractiveSourceSelectors();
 	return true;
 }
 
 void OBSBasic::SyncPairedSceneItemVisibility(obs_sceneitem_t *item, bool visible)
 {
-	if (syncingPairedSceneVisibility_ || !item || !workspaceManager_)
+	if (syncingPairedSceneVisibility_ || !item || !workspaceManager_) {
 		return;
+	}
 	obs_source_t *source = obs_sceneitem_get_source(item);
-	if (!source || !IsVariableSourceInActiveWorkspace(source))
+	if (!source || !IsVariableSourceInActiveWorkspace(source)) {
 		return;
-	if (!ui || !ui->scenes)
+	}
+	if (!ui || !ui->scenes) {
 		return;
+	}
 	OBSSource currentSceneSource;
 	for (int i = 0; i < ui->scenes->count(); ++i) {
 		OBSScene rootScene = GetOBSRef<OBSScene>(ui->scenes->item(i));
@@ -3125,18 +3195,22 @@ void OBSBasic::SyncPairedSceneItemVisibility(obs_sceneitem_t *item, bool visible
 			break;
 		}
 	}
-	if (!currentSceneSource)
+	if (!currentSceneSource) {
 		return;
+	}
 	WorkspaceSceneVariant currentVariant;
-	if (!ParseWorkspaceSceneVariant(obs_source_get_name(currentSceneSource), currentVariant))
+	if (!ParseWorkspaceSceneVariant(obs_source_get_name(currentSceneSource), currentVariant)) {
 		return;
+	}
 	const OBSWorkspace *workspace = workspaceManager_->GetActive();
-	if (!workspace || workspace->id != currentVariant.workspaceId)
+	if (!workspace || workspace->id != currentVariant.workspaceId) {
 		return;
+	}
 	const bool currentPortrait = currentVariant.height > currentVariant.width;
 	const bool currentLandscape = currentVariant.width > currentVariant.height;
-	if (!currentPortrait && !currentLandscape)
+	if (!currentPortrait && !currentLandscape) {
 		return;
+	}
 
 	struct SceneSearch {
 		const WorkspaceSceneVariant *current;
@@ -3146,32 +3220,38 @@ void OBSBasic::SyncPairedSceneItemVisibility(obs_sceneitem_t *item, bool visible
 	obs_enum_sources(
 		[](void *param, obs_source_t *candidate) {
 			auto &search = *static_cast<SceneSearch *>(param);
-			if (obs_source_removed(candidate))
+			if (obs_source_removed(candidate)) {
 				return true;
+			}
 			obs_scene_t *scene = obs_scene_from_source(candidate);
-			if (!scene)
+			if (!scene) {
 				return true;
+			}
 			WorkspaceSceneVariant variant;
 			if (!ParseWorkspaceSceneVariant(obs_source_get_name(candidate), variant) ||
 			    variant.logicalName != search.current->logicalName ||
-			    variant.workspaceId != search.current->workspaceId)
+			    variant.workspaceId != search.current->workspaceId) {
 				return true;
+			}
 			const bool portrait = variant.height > variant.width;
 			const bool landscape = variant.width > variant.height;
-			if ((search.wantPortrait && portrait) || (!search.wantPortrait && landscape))
+			if ((search.wantPortrait && portrait) || (!search.wantPortrait && landscape)) {
 				search.matches.emplace_back(scene);
+			}
 			return true;
 		},
 		&sceneSearch);
-	if (sceneSearch.matches.size() != 1)
+	if (sceneSearch.matches.size() != 1) {
 		return;
+	}
 
 	MatchingSceneItems matches;
 	const char *sourceName = obs_source_get_name(source);
 	matches.logicalSource = OBSWorkspaceManager::GetLogicalSourceName(sourceName ? sourceName : "");
 	obs_scene_enum_items(sceneSearch.matches.front(), FindMatchingSceneItems, &matches);
-	if (matches.items.size() != 1 || obs_sceneitem_visible(matches.items.front()) == visible)
+	if (matches.items.size() != 1 || obs_sceneitem_visible(matches.items.front()) == visible) {
 		return;
+	}
 
 	syncingPairedSceneVisibility_ = true;
 	obs_sceneitem_set_visible(matches.items.front(), visible);
@@ -3181,32 +3261,38 @@ void OBSBasic::SyncPairedSceneItemVisibility(obs_sceneitem_t *item, bool visible
 
 void OBSBasic::RefreshInteractiveSourceSelectors()
 {
-	if (!ui || !ui->sources || !ui->sources->model())
+	if (!ui || !ui->sources || !ui->sources->model()) {
 		return;
+	}
 	const int rowCount = ui->sources->model()->rowCount();
 	for (int i = 0; i < rowCount; ++i) {
 		SourceTreeItem *item = ui->sources->GetItemWidget(i);
-		if (item)
+		if (item) {
 			item->RefreshInteractiveSelector();
+		}
 	}
 }
 
 bool OBSBasic::IsSceneItemEditableForCurrentCategory(obs_sceneitem_t *item) const
 {
-	if (!item || !workspaceManager_ || !sourceCategoryFilter_)
+	if (!item || !workspaceManager_ || !sourceCategoryFilter_) {
 		return true;
+	}
 
-	if (sourceEditingCategory_ == 0)
+	if (sourceEditingCategory_ == 0) {
 		return true;
+	}
 
 	const OBSWorkspace *active = workspaceManager_->GetActive();
-	if (!active)
+	if (!active) {
 		return false;
+	}
 
 	obs_source_t *source = obs_sceneitem_get_source(item);
 	const char *name = source ? obs_source_get_name(source) : nullptr;
-	if (!name)
+	if (!name) {
 		return false;
+	}
 
 	const int category = workspaceManager_->GetSourceCategory(active->id, name);
 	return sourceEditingCategory_ == 1 ? category == 0 : sourceEditingCategory_ == 2 && category == 1;
@@ -3215,16 +3301,16 @@ bool OBSBasic::IsSceneItemEditableForCurrentCategory(obs_sceneitem_t *item) cons
 void OBSBasic::OpenTitleManager()
 {
 	TitleManagerDialog dlg(this, this);
-	connect(&dlg, &TitleManagerDialog::titleChanged, this, [this](const QString &) {
-		UpdateTitleQuickCombo();
-	});
+	connect(&dlg, &TitleManagerDialog::titleChanged, this, [this](const QString &) { UpdateTitleQuickCombo(); });
 	dlg.exec();
 	UpdateTitleQuickCombo();
 }
 
 void OBSBasic::UpdateTitleQuickCombo()
 {
-	if (!titleQuickCombo_) return;
+	if (!titleQuickCombo_) {
+		return;
+	}
 	titleQuickCombo_->blockSignals(true);
 	titleQuickCombo_->clear();
 	auto data = TitleManagerDialog::LoadTitlesData();
@@ -3238,9 +3324,7 @@ void OBSBasic::UpdateTitleQuickCombo()
 	}
 
 	for (int i = 0; i < data.size(); ++i) {
-		const QString displayTitle = data[i].isImage
-			? QString::fromUtf8("🖼️ ") + data[i].text
-			: data[i].text;
+		const QString displayTitle = data[i].isImage ? QString::fromUtf8("🖼️ ") + data[i].text : data[i].text;
 		titleQuickCombo_->addItem(displayTitle, data[i].text);
 		if (temporary.isEmpty() && data[i].text.trimmed() == active) {
 			activeIdx = titleQuickCombo_->count() - 1;
@@ -3251,12 +3335,15 @@ void OBSBasic::UpdateTitleQuickCombo()
 		titleQuickCombo_->setCurrentIndex(activeIdx);
 	}
 
-	if (btnCancelTemp_) btnCancelTemp_->setVisible(!temporary.isEmpty());
+	if (btnCancelTemp_) {
+		btnCancelTemp_->setVisible(!temporary.isEmpty());
+	}
 	if (txtTempTitle_) {
-		if (!temporary.isEmpty())
+		if (!temporary.isEmpty()) {
 			txtTempTitle_->setText(temporary);
-		else
+		} else {
 			txtTempTitle_->clear();
+		}
 	}
 	titleQuickCombo_->blockSignals(false);
 
@@ -3275,8 +3362,9 @@ void OBSBasic::UpdateTitleQuickCombo()
 
 void OBSBasic::SetupWorkspaceMenu()
 {
-	if (workspaceMenu_)
+	if (workspaceMenu_) {
 		return;
+	}
 
 	workspaceMenu_ = new QMenu(QString::fromUtf8("بيئات العمل"), ui->menubar);
 	if (ui->menuTools) {
@@ -3290,14 +3378,14 @@ void OBSBasic::SetupWorkspaceMenu()
 
 void OBSBasic::UpdateWorkspaceMenu()
 {
-	if (!workspaceMenu_ || !workspaceManager_)
+	if (!workspaceMenu_ || !workspaceManager_) {
 		return;
+	}
 
 	workspaceMenu_->clear();
 
 	// Action: Show Workspaces Panel Dock
-	QAction *showDockAction = workspaceMenu_->addAction(
-		QString::fromUtf8("📁 إظهار لوحة بيئات العمل"));
+	QAction *showDockAction = workspaceMenu_->addAction(QString::fromUtf8("📁 إظهار لوحة بيئات العمل"));
 	connect(showDockAction, &QAction::triggered, this, [this]() {
 		if (workspaceDock) {
 			workspaceDock->setVisible(true);
@@ -3316,7 +3404,7 @@ void OBSBasic::UpdateWorkspaceMenu()
 
 	for (const auto &ws : workspaceManager_->GetWorkspaces()) {
 		QString title = QString::fromStdString(ws.icon.empty() ? "🖥️ " : ws.icon + " ") +
-		                QString::fromStdString(ws.name);
+				QString::fromStdString(ws.name);
 		title += QString("  (%1×%2)").arg(ws.video.base_cx).arg(ws.video.base_cy);
 
 		QAction *action = workspaceMenu_->addAction(title);
@@ -3344,25 +3432,27 @@ void OBSBasic::UpdateWorkspaceMenu()
 	workspaceMenu_->addSeparator();
 
 	// Action: Open Workspaces Folder
-	QAction *openFolderAction = workspaceMenu_->addAction(
-		QString::fromUtf8("📂 فتح مجلد بيئات العمل"));
+	QAction *openFolderAction = workspaceMenu_->addAction(QString::fromUtf8("📂 فتح مجلد بيئات العمل"));
 	connect(openFolderAction, &QAction::triggered, this, [this]() {
 		QString wsDir = QString::fromStdString(OBSWorkspaceManager::GetWorkspacesDirPath());
 		QDesktopServices::openUrl(QUrl::fromLocalFile(wsDir));
 	});
 
 	// Action: Open Source Categories Editor Dialog
-	QAction *editSourcesAction = workspaceMenu_->addAction(
-		QString::fromUtf8("⚙️ محرر مصادر بيئة العمل..."));
+	QAction *editSourcesAction = workspaceMenu_->addAction(QString::fromUtf8("⚙️ محرر مصادر بيئة العمل..."));
 	connect(editSourcesAction, &QAction::triggered, this, &OBSBasic::OpenSourceCategoryDialog);
 }
 
 void OBSBasic::OpenSourceCategoryDialog()
 {
-	if (!workspaceManager_) return;
+	if (!workspaceManager_) {
+		return;
+	}
 	SourceCategoryDialog dlg(workspaceManager_.get(), this, this);
 	if (dlg.exec() == QDialog::Accepted) {
-		if (workspacePanel_) workspacePanel_->UpdateSmartDirectorConfig();
+		if (workspacePanel_) {
+			workspacePanel_->UpdateSmartDirectorConfig();
+		}
 		if (sourceCategoryFilter_) {
 			FilterSourcesByCategory(sourceCategoryFilter_->currentIndex());
 		}
@@ -3371,7 +3461,9 @@ void OBSBasic::OpenSourceCategoryDialog()
 
 void OBSBasic::OpenWebSourceCodeDialog(obs_source_t *source)
 {
-	if (!source) return;
+	if (!source) {
+		return;
+	}
 	WebSourceCodeDialog dlg(source, this, this);
 	dlg.exec();
 }
