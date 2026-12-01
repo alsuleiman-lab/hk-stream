@@ -220,7 +220,6 @@ SimpleOutput::SimpleOutput(OBSBasic *main_) : BasicOutputHandler(main_)
 
 	if (!ffmpegOutput) {
 		bool useReplayBuffer = config_get_bool(main->Config(), "SimpleOutput", "RecRB");
-		const char *recFormat = config_get_string(main->Config(), "SimpleOutput", "RecFormat2");
 
 		if (useReplayBuffer) {
 			OBSDataAutoRelease hotkey;
@@ -392,7 +391,6 @@ void SimpleOutput::UpdateRecordingAudioSettings()
 
 	const char *audioEncoder = config_get_string(main->Config(), "SimpleOutput", "RecAudioEncoder");
 	int tracks = config_get_int(main->Config(), "SimpleOutput", "RecTracks");
-	const char *recFormat = config_get_string(main->Config(), "SimpleOutput", "RecFormat2");
 	const char *quality = config_get_string(main->Config(), "SimpleOutput", "RecQuality");
 	// flv removed: always use mp4
 
@@ -591,8 +589,6 @@ inline void SimpleOutput::SetupOutputs()
 	obs_encoder_set_audio(audioStreaming, obs_get_audio());
 	obs_encoder_set_audio(audioArchive, obs_get_audio());
 	int tracks = config_get_int(main->Config(), "SimpleOutput", "RecTracks");
-	const char *recFormat = config_get_string(main->Config(), "SimpleOutput", "RecFormat2");
-	bool flv = strcmp(recFormat, "flv") == 0;
 
 	if (usingRecordingPreset) {
 		if (ffmpegOutput) {
@@ -839,7 +835,6 @@ bool SimpleOutput::ConfigureRecording(bool updateReplayBuffer)
 	int rbSize = config_get_int(main->Config(), "SimpleOutput", "RecRBSize");
 	int tracks = config_get_int(main->Config(), "SimpleOutput", "RecTracks");
 
-	bool is_lossless = videoQuality == "Lossless";
 	// Fragmented/hybrid formats removed — always plain mp4
 
 	string f;
@@ -864,7 +859,7 @@ bool SimpleOutput::ConfigureRecording(bool updateReplayBuffer)
 		}
 	}
 
-		obs_data_set_string(settings, "muxer_settings", mux);
+	obs_data_set_string(settings, "muxer_settings", mux);
 
 	if (updateReplayBuffer) {
 		obs_output_update(replayBuffer, settings);
