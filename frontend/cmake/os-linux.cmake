@@ -29,6 +29,9 @@ if(NOT DEFINED APPDATA_RELEASE_DATE)
       WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
       OUTPUT_STRIP_TRAILING_WHITESPACE
     )
+    if(NOT APPDATA_RELEASE_DATE)
+      file(TIMESTAMP "${CMAKE_SOURCE_DIR}/CMakeLists.txt" APPDATA_RELEASE_DATE "%Y-%m-%d")
+    endif()
   elseif(EXISTS "${CMAKE_SOURCE_DIR}/cmake/.CMakeBuildNumber")
     file(TIMESTAMP "${CMAKE_SOURCE_DIR}/cmake/.CMakeBuildNumber" APPDATA_RELEASE_DATE "%Y-%m-%d")
   else()
