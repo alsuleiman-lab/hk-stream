@@ -64,6 +64,6 @@
     </release>
   </releases>
   <custom>
-    <value key="flathub::manifest">https://github.com/obsproject/obs-studio/blob/@GIT_HASH@/build-aux/</value>
+    <value key="flathub::manifest">https://github.com/alsuleiman-lab/hk-stream/blob/@GIT_HASH@/build-aux/com.obsproject.Studio.json</value>
   </custom>
 </component>
