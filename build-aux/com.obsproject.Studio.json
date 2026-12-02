@@ -3,7 +3,7 @@
     "runtime": "org.freedesktop.Platform",
     "runtime-version": "26.08",
     "sdk": "org.freedesktop.Sdk",
-    "command": "obs",
+    "command": "hk-stream",
     "finish-args": [
         "--socket=wayland",
         "--socket=fallback-x11",
