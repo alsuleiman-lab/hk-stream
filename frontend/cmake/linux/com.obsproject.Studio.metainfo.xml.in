@@ -63,7 +63,4 @@
       <url type="details">https://github.com/obsproject/obs-studio/releases/tag/@OBS_VERSION@</url>
     </release>
   </releases>
-  <custom>
-    <value key="flathub::manifest">https://github.com/alsuleiman-lab/hk-stream/blob/@GIT_HASH@/build-aux/com.obsproject.Studio.json</value>
-  </custom>
 </component>
