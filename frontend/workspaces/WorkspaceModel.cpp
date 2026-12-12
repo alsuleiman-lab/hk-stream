@@ -293,6 +293,20 @@ OBSWorkspaceManager::OBSWorkspaceManager() {}
 // -------------------------------------------------------
 // Load
 // -------------------------------------------------------
+static OBSWorkspace MakeVideoStreamWorkspace()
+{
+    OBSWorkspace wsVideo;
+    wsVideo.id = "ws_video";
+    wsVideo.name = "بث فيديو";
+    wsVideo.icon = "video";
+    wsVideo.active_scene = "بث فيديو";
+    wsVideo.base_scene = "بث فيديو";
+    wsVideo.scenes = {"بث فيديو"};
+    wsVideo.interactive_mode_enabled = false;
+    wsVideo.is_video_stream = true;
+    return wsVideo;
+}
+
 void OBSWorkspaceManager::LoadDefaults()
 {
     workspaces_.clear();
@@ -331,6 +345,7 @@ void OBSWorkspaceManager::LoadDefaults()
     wsMisc.core_sources = {"كمرة sony", "صوت سطح المكتب", "التقاط جهاز العرض 2"};
     wsMisc.variable_sources = {"مـتصفح", "Edge", "شاشة دسكورد", "أدوبيpdf", "كتب الشاملة", "التقاط النافذة 5", "نص (GDI+)"};
     workspaces_.push_back(std::move(wsMisc));
+    workspaces_.push_back(MakeVideoStreamWorkspace());
 }
 
 // -------------------------------------------------------
@@ -430,6 +445,8 @@ bool OBSWorkspaceManager::ParseJson(const char *json_str)
         ws.name = get_str("name");
         ws.icon = get_str("icon");
         ws.active_scene = get_str("active_scene");
+        ws.video_file = get_str("video_file");
+        ws.is_video_stream = ws.id == "ws_video" || json_is_true(json_object_get(ws_j, "is_video_stream"));
         json_t *interactiveMode = json_object_get(ws_j, "interactive_mode_enabled");
         const bool hasInteractiveMode = json_is_boolean(interactiveMode);
         if (hasInteractiveMode)
@@ -597,6 +614,12 @@ bool OBSWorkspaceManager::ParseJson(const char *json_str)
 
         workspaces_.push_back(std::move(ws));
     }
+
+    // Older saved projects predate the video-stream environment; add it once.
+    if (!workspaces_.empty() &&
+        std::none_of(workspaces_.begin(), workspaces_.end(),
+                     [](const OBSWorkspace &w) { return w.id == "ws_video"; }))
+        workspaces_.push_back(MakeVideoStreamWorkspace());
 
     json_decref(root);
     blog(LOG_INFO, "[Workspaces] Loaded %zu workspaces. Active: %s",
@@ -1477,6 +1500,10 @@ std::string OBSWorkspaceManager::SerializeJson() const
         json_object_set_new(ws_j, "icon",         json_string(ws.icon.c_str()));
         json_object_set_new(ws_j, "active_scene", json_string(ws.active_scene.c_str()));
         json_object_set_new(ws_j, "interactive_mode_enabled", json_boolean(ws.interactive_mode_enabled));
+        if (ws.is_video_stream) {
+            json_object_set_new(ws_j, "is_video_stream", json_true());
+            json_object_set_new(ws_j, "video_file", json_string(ws.video_file.c_str()));
+        }
         json_object_set_new(ws_j, "scenes",       vec_to_json_array(ws.scenes));
         if (!ws.hidden_scenes.empty()) {
             json_object_set_new(ws_j, "hidden_scenes", vec_to_json_array(ws.hidden_scenes));
@@ -1689,6 +1716,14 @@ bool OBSWorkspaceManager::SwitchTo(const std::string &id)
     Save();
     blog(LOG_INFO, "[Workspaces] Switched to: %s (%s)", ws->name.c_str(), ws->id.c_str());
     return true;
+}
+
+void OBSWorkspaceManager::SetWorkspaceVideoFile(const std::string &ws_id, const std::string &file)
+{
+    OBSWorkspace *ws = GetById(ws_id);
+    if (!ws) return;
+    ws->video_file = file;
+    Save();
 }
 
 void OBSWorkspaceManager::SetBaseScene(const std::string &ws_id, const std::string &scene_name)

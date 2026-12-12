@@ -3592,6 +3592,17 @@ static inline struct obs_source_frame *cache_video(struct obs_source *source, co
 	if (!new_frame) {
 		struct async_frame new_af;
 
+		/* HK Stream: running out of memory inside obs_source_frame_create
+		 * raises an exception while async_mutex is held, which freezes the
+		 * render thread and leaves a recording that can never be stopped.
+		 * Drop this frame instead (8 bytes per pixel covers every format). */
+		void *probe = malloc((size_t)frame->width * frame->height * 8);
+		if (!probe) {
+			pthread_mutex_unlock(&source->async_mutex);
+			return NULL;
+		}
+		free(probe);
+
 		new_frame = obs_source_frame_create(format, frame->width, frame->height);
 		new_af.frame = new_frame;
 		new_af.used = true;

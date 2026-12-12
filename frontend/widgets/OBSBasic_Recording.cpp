@@ -24,6 +24,7 @@
 #include <dialogs/RecordingResolutionDialog.hpp>
 #include <workspaces/WorkspaceModel.hpp>
 #include <panels/WorkspacePanel.hpp>
+#include <utility/HKFeatures.hpp>
 
 #include <qt-wrappers.hpp>
 
@@ -406,14 +407,23 @@ void OBSBasic::RecordActionTriggered()
 			if (curCX == 0) curCX = 1920;
 			if (curCY == 0) curCY = 1080;
 
+			// With the screen-size control feature off the size is fixed: never ask.
+			const bool askResolution = HKFeatures::ResolutionControl();
 			RecordingResolutionDialog resDlg(curCX, curCY, this);
-			if (resDlg.exec() != QDialog::Accepted) {
+			if (askResolution && resDlg.exec() != QDialog::Accepted) {
 				return;
 			}
 
-			const auto &chosenList = resDlg.GetSelectedResolutions();
-			uint32_t chosenCX = resDlg.GetSelectedCX();
-			uint32_t chosenCY = resDlg.GetSelectedCY();
+			std::vector<ResolutionChoice> fixedList;
+			if (!askResolution) {
+				ResolutionChoice fixedChoice;
+				fixedChoice.cx = curCX;
+				fixedChoice.cy = curCY;
+				fixedList.push_back(fixedChoice);
+			}
+			const auto &chosenList = askResolution ? resDlg.GetSelectedResolutions() : fixedList;
+			uint32_t chosenCX = askResolution ? resDlg.GetSelectedCX() : curCX;
+			uint32_t chosenCY = askResolution ? resDlg.GetSelectedCY() : curCY;
 
 			pendingSecondaryRecordingCX_ = 0;
 			pendingSecondaryRecordingCY_ = 0;

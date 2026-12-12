@@ -27,11 +27,17 @@ public:
 	void UpdateSmartDirectorConfig();
 	void CaptureActiveSceneLayout();
 	void ApplySceneLayout(const std::string &aspect_key);
+	void ApplyFeatureVisibility();
+	// Video-stream environment: returns true when a playable video file is set,
+	// asking the user to pick one otherwise.
+	bool EnsureVideoFile();
+	void SetFixedResolution(uint32_t cx, uint32_t cy);
 
 signals:
 	void workspaceChanged(const QString &id);
 
 public slots:
+	void UpdateVideoStreamRow();
 	void OnWorkspaceSelected(const QString &id);
 	void OnResolutionChanged(int index);
 	void OnSceneClicked(QListWidgetItem *item);
@@ -58,6 +64,7 @@ private:
 	void CaptureCurrentSceneLayout(const std::string &aspect_key);
 	void ApplyCurrentSceneLayout(const std::string &aspect_key);
 	void OnInteractiveModeToggled(bool enabled);
+	bool PickVideoFile();
 
 	OBSWorkspaceManager *mgr_ = nullptr;
 	OBSBasic *main_ = nullptr;
@@ -67,7 +74,14 @@ private:
 	idian::ToggleSwitch *interactiveModeToggle_ = nullptr;
 	QComboBox *comboWorkspace_ = nullptr;
 
+	QWidget *resBox_ = nullptr;
 	QComboBox *comboRes_ = nullptr;
+
+	QWidget *videoBox_ = nullptr;
+	QLabel *lblVideoFile_ = nullptr;
+	QPushButton *btnPickVideo_ = nullptr;
+	QPushButton *btnOpenVideoFolder_ = nullptr;
+	QPushButton *btnStartVideoStream_ = nullptr;
 	QListWidget *sceneList_ = nullptr;
 
 	// Scene Action Buttons

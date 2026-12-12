@@ -32,6 +32,13 @@
 #include <util/base.h>
 #include <algorithm>
 #include <Idian/ToggleSwitch.hpp>
+#include <utility/HKFeatures.hpp>
+#include <QStandardPaths>
+#include <QFileDialog>
+#include <QFileInfo>
+#include <QDir>
+#include <QDesktopServices>
+#include <QUrl>
 
 namespace {
 class SceneActionButton final : public QToolButton {
@@ -313,6 +320,8 @@ static void frontend_event_handler(enum obs_frontend_event event, void *private_
 
 	if (event == OBS_FRONTEND_EVENT_SCENE_CHANGED) {
 		QMetaObject::invokeMethod(panel, "OnOBSSceneChanged", Qt::QueuedConnection);
+	} else if (event == OBS_FRONTEND_EVENT_STREAMING_STARTED || event == OBS_FRONTEND_EVENT_STREAMING_STOPPED) {
+		QMetaObject::invokeMethod(panel, "UpdateVideoStreamRow", Qt::QueuedConnection);
 	}
 }
 
@@ -406,6 +415,7 @@ void WorkspacePanel::BuildUI()
 
 	// 2. Resolution & Screen Dimensions Selector (تبديل مقاسات الشاشة)
 	auto *resBox = new QWidget(this);
+	resBox_ = resBox;
 	resBox->setObjectName("resBox");
 	auto *resLayout = new QHBoxLayout(resBox);
 	resLayout->setContentsMargins(4, 4, 4, 4);
@@ -428,6 +438,55 @@ void WorkspacePanel::BuildUI()
 
 	resLayout->addWidget(comboRes_, 1);
 	mainLayout->addWidget(resBox);
+
+	// 2b. Video-stream environment: pick the video, then start. The stream ends with the video.
+	videoBox_ = new QWidget(this);
+	videoBox_->setObjectName("videoStreamBox");
+	videoBox_->setLayoutDirection(Qt::RightToLeft);
+	auto *videoLayout = new QVBoxLayout(videoBox_);
+	videoLayout->setContentsMargins(4, 4, 4, 4);
+	videoLayout->setSpacing(6);
+	auto *lblVideoTitle = new QLabel("🎬 فيديو البث (ينتهي البث بانتهاء الفيديو):", videoBox_);
+	lblVideoTitle->setObjectName("lblResolutionTitle");
+	videoLayout->addWidget(lblVideoTitle);
+	lblVideoFile_ = new QLabel(videoBox_);
+	lblVideoFile_->setObjectName("lblVideoFile");
+	lblVideoFile_->setWordWrap(true);
+	lblVideoFile_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+	videoLayout->addWidget(lblVideoFile_);
+	auto *videoButtons = new QHBoxLayout();
+	videoButtons->setSpacing(6);
+	btnPickVideo_ = new QPushButton("📂 اختيار الفيديو", videoBox_);
+	btnPickVideo_->setObjectName("btnPickVideo");
+	btnPickVideo_->setFixedHeight(28);
+	btnPickVideo_->setCursor(Qt::PointingHandCursor);
+	connect(btnPickVideo_, &QPushButton::clicked, this, [this]() { PickVideoFile(); });
+	btnOpenVideoFolder_ = new QPushButton("📁 فتح المجلد", videoBox_);
+	btnOpenVideoFolder_->setObjectName("btnOpenVideoFolder");
+	btnOpenVideoFolder_->setFixedHeight(28);
+	btnOpenVideoFolder_->setCursor(Qt::PointingHandCursor);
+	connect(btnOpenVideoFolder_, &QPushButton::clicked, this, [this]() {
+		const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
+		if (!active)
+			return;
+		QFileInfo info(QString::fromStdString(active->video_file));
+		const QString dir = info.exists() ? info.absolutePath()
+						  : QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+		QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+	});
+	btnStartVideoStream_ = new QPushButton("▶️ بدء البث", videoBox_);
+	btnStartVideoStream_->setObjectName("btnStartVideoStream");
+	btnStartVideoStream_->setFixedHeight(28);
+	btnStartVideoStream_->setCursor(Qt::PointingHandCursor);
+	connect(btnStartVideoStream_, &QPushButton::clicked, this, [this]() {
+		if (main_)
+			main_->StreamActionTriggered();
+	});
+	videoButtons->addWidget(btnStartVideoStream_, 2);
+	videoButtons->addWidget(btnPickVideo_, 2);
+	videoButtons->addWidget(btnOpenVideoFolder_, 1);
+	videoLayout->addLayout(videoButtons);
+	mainLayout->addWidget(videoBox_);
 
 	// 3. Scenes Section for Current Workspace
 	auto *sceneBox = new QWidget(this);
@@ -509,8 +568,84 @@ void WorkspacePanel::RefreshAll()
 {
 	UpdateWorkspaceButtons();
 	UpdateResolutionDisplay();
+	ApplyFeatureVisibility();
 	UpdateSceneList();
 	UpdateSmartDirectorConfig();
+	UpdateVideoStreamRow();
+}
+
+void WorkspacePanel::ApplyFeatureVisibility()
+{
+	if (resBox_)
+		resBox_->setVisible(HKFeatures::ResolutionControl());
+	if (btnToggleHidden_)
+		btnToggleHidden_->setVisible(HKFeatures::SceneHiding());
+}
+
+void WorkspacePanel::UpdateVideoStreamRow()
+{
+	if (!videoBox_)
+		return;
+	const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
+	const bool isVideo = active && active->is_video_stream;
+	videoBox_->setVisible(isVideo);
+	if (!isVideo)
+		return;
+	const QString file = QString::fromStdString(active->video_file);
+	const bool hasFile = !file.isEmpty() && QFileInfo::exists(file);
+	if (file.isEmpty())
+		lblVideoFile_->setText("لم يتم اختيار فيديو بعد.");
+	else if (!hasFile)
+		lblVideoFile_->setText("الملف غير موجود: " + QDir::toNativeSeparators(file));
+	else
+		lblVideoFile_->setText(QDir::toNativeSeparators(file));
+	const bool streaming = obs_frontend_streaming_active();
+	btnStartVideoStream_->setVisible(hasFile);
+	btnStartVideoStream_->setText(streaming ? "⏹️ إيقاف البث" : "▶️ بدء البث");
+	btnPickVideo_->setEnabled(!streaming);
+}
+
+void WorkspacePanel::SetFixedResolution(uint32_t cx, uint32_t cy)
+{
+	if (!comboRes_)
+		return;
+	const int index = comboRes_->findData(QPoint((int)cx, (int)cy));
+	if (index >= 0 && index != comboRes_->currentIndex())
+		comboRes_->setCurrentIndex(index); // triggers OnResolutionChanged
+}
+
+bool WorkspacePanel::PickVideoFile()
+{
+	const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
+	if (!active)
+		return false;
+	QString startDir;
+	QFileInfo info(QString::fromStdString(active->video_file));
+	if (info.exists())
+		startDir = info.absolutePath();
+	else
+		startDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+	const QString file = QFileDialog::getOpenFileName(
+		this, "اختيار فيديو البث", startDir,
+		"الفيديو (*.mp4 *.mkv *.mov *.avi *.webm *.flv *.ts *.m4v *.wmv);;كل الملفات (*.*)");
+	if (file.isEmpty())
+		return false;
+	mgr_->SetWorkspaceVideoFile(active->id, file.toStdString());
+	UpdateVideoStreamRow();
+	return true;
+}
+
+bool WorkspacePanel::EnsureVideoFile()
+{
+	const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
+	if (!active)
+		return false;
+	if (!active->video_file.empty() && QFileInfo::exists(QString::fromStdString(active->video_file)))
+		return true;
+	if (!PickVideoFile())
+		return false;
+	active = mgr_->GetActive();
+	return active && QFileInfo::exists(QString::fromStdString(active->video_file));
 }
 
 void WorkspacePanel::UpdateWorkspaceButtons()
@@ -533,6 +668,7 @@ void WorkspacePanel::UpdateWorkspaceButtons()
 		if (ws.id == "ws_live")   iconStr = "📡";
 		else if (ws.id == "ws_lesson") iconStr = "📚";
 		else if (ws.id == "ws_misc")   iconStr = "🎛️";
+		else if (ws.is_video_stream)   iconStr = "🎬";
 
 		const int index = comboWorkspace_->count();
 		comboWorkspace_->addItem(name + "  " + iconStr, id);
@@ -815,7 +951,8 @@ void WorkspacePanel::UpdateSceneList()
 
 	std::string current_aspect_key = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
 	for (const auto &scene_name : active->scenes) {
-		bool isHidden = mgr_->IsSceneHidden(active->id, scene_name, current_aspect_key);
+		const bool sceneHidingEnabled = HKFeatures::SceneHiding();
+		bool isHidden = sceneHidingEnabled && mgr_->IsSceneHidden(active->id, scene_name, current_aspect_key);
 		if (isHidden && !showHiddenScenes_) {
 			continue;
 		}
@@ -938,6 +1075,7 @@ void WorkspacePanel::UpdateSceneList()
 			mgr_->Save();
 			UpdateSceneList();
 		});
+		btnEye->setVisible(sceneHidingEnabled);
 		rowLayout->addWidget(btnEye, 0, Qt::AlignVCenter);
 
 		// The item owns the full row height; badges stay centered at their text height.

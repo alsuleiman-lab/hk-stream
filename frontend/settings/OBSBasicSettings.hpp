@@ -184,6 +184,7 @@ private:
 	void UpdateColorFormatSpaceWarning();
 
 	void LoadGeneralSettings();
+	void BuildFeaturesGroup();
 	void LoadStream1Settings();
 	void LoadOutputSettings();
 	void LoadAudioSettings();
@@ -227,6 +228,11 @@ private:
 	void InitMultiStreamSettingsUI();
 	void LoadMultiStreamSettings();
 	void SaveMultiStreamSettings();
+
+	/* HK feature switches (Settings > General > Features) */
+	QCheckBox *featureResolutionControl_ = nullptr;
+	QComboBox *featureFixedResolution_ = nullptr;
+	QCheckBox *featureSceneHiding_ = nullptr;
 
 	QCheckBox *msYouTubeEnable_ = nullptr;
 	QLineEdit *msYouTubeServer_ = nullptr;

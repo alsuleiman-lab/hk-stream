@@ -47,6 +47,9 @@ struct OBSWorkspace {
     OBSWorkspaceVideoConfig video;
     std::string              active_scene;
     bool interactive_mode_enabled = true;
+    // Video-stream environment: the stream ends when the chosen video file ends.
+    bool is_video_stream = false;
+    std::string video_file;
     std::vector<std::string> scenes;
     std::vector<std::string> hidden_scenes;
     std::map<std::string, std::vector<std::string>> hidden_scenes_by_aspect;
@@ -106,6 +109,7 @@ public:
     void SaveSceneLayout(const std::string &ws_id, const std::string &scene_name, const std::string &aspect_key, const std::vector<SceneItemTransform> &items);
     bool GetSceneLayout(const std::string &ws_id, const std::string &scene_name, const std::string &aspect_key, std::vector<SceneItemTransform> &out_items) const;
 
+    void SetWorkspaceVideoFile(const std::string &ws_id, const std::string &file);
     void SetBaseScene(const std::string &ws_id, const std::string &scene_name);
     std::string GetBaseScene(const std::string &ws_id) const;
     void SetInteractiveScene(const std::string &ws_id, const std::string &scene_name,

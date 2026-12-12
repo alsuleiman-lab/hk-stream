@@ -659,6 +659,15 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new 
 	connect(renameSource, &QAction::triggered, this, &OBSBasic::EditSceneItemName);
 	ui->sourcesDock->addAction(renameSource);
 
+	// Quick access: a gear "Settings" entry on the menu bar, right after Help.
+	{
+		auto *quickSettings = new QAction(QString::fromUtf8("⚙ الإعدادات"), this);
+		quickSettings->setObjectName("actionQuickSettings");
+		quickSettings->setMenuRole(QAction::NoRole);
+		connect(quickSettings, &QAction::triggered, this, &OBSBasic::on_action_Settings_triggered);
+		ui->menubar->addAction(quickSettings);
+	}
+
 #ifdef __APPLE__
 	renameScene->setShortcut({Qt::Key_Return});
 	renameSource->setShortcut({Qt::Key_Return});

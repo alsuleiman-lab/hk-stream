@@ -37,6 +37,12 @@
 #endif
 #include <widgets/OBSBasic.hpp>
 #include <widgets/OBSProjector.hpp>
+#include <utility/HKFeatures.hpp>
+#include <dialogs/RecordingResolutionDialog.hpp>
+#include <QGroupBox>
+#include <QVBoxLayout>
+#include <QFormLayout>
+#include <QPoint>
 
 #include <properties-view.hpp>
 #include <qt-wrappers.hpp>
@@ -364,7 +370,12 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
 		ui->channelSetup->removeItem(2);
 	}
 
+	BuildFeaturesGroup();
+
 	/* clang-format off */
+	HookWidget(featureResolutionControl_, CHECK_CHANGED, GENERAL_CHANGED);
+	HookWidget(featureFixedResolution_,   COMBO_CHANGED, GENERAL_CHANGED);
+	HookWidget(featureSceneHiding_,       CHECK_CHANGED, GENERAL_CHANGED);
 	HookWidget(ui->language,             COMBO_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->updateChannelBox,     COMBO_CHANGED,  GENERAL_CHANGED);
 	HookWidget(ui->enableAutoUpdates,    CHECK_CHANGED,  GENERAL_CHANGED);
@@ -1270,9 +1281,60 @@ void OBSBasicSettings::LoadBranchesList()
 #endif
 }
 
+void OBSBasicSettings::BuildFeaturesGroup()
+{
+	QWidget *anchor = ui->groupBox_16;
+	QLayout *parentLayout = anchor ? (anchor->parentWidget() ? anchor->parentWidget()->layout() : nullptr) : nullptr;
+	auto *boxLayout = qobject_cast<QBoxLayout *>(parentLayout);
+	if (!boxLayout)
+		return;
+
+	auto *group = new QGroupBox(QString::fromUtf8("الميزات"), anchor->parentWidget());
+	group->setObjectName("featuresGroupBox");
+	group->setLayoutDirection(Qt::RightToLeft);
+	auto *layout = new QVBoxLayout(group);
+
+	featureResolutionControl_ = new QCheckBox(QString::fromUtf8("تفعيل التحكم بمقاس الشاشة"), group);
+	featureResolutionControl_->setToolTip(QString::fromUtf8(
+		"عند إلغاء التفعيل يثبت المقاس (عرضي أو طولي) ولا يُطلب اختياره عند البث أو التسجيل."));
+	layout->addWidget(featureResolutionControl_);
+
+	auto *fixedRow = new QFormLayout();
+	featureFixedResolution_ = new QComboBox(group);
+	featureFixedResolution_->setIconSize(QSize(22, 22));
+	featureFixedResolution_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(16, 9, 22),
+					 QString::fromUtf8("1920 × 1080 — عريض"), QPoint(1920, 1080));
+	featureFixedResolution_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(9, 16, 22),
+					 QString::fromUtf8("1080 × 1920 — طولي"), QPoint(1080, 1920));
+	featureFixedResolution_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(1, 1, 22),
+					 QString::fromUtf8("1080 × 1080 — مربع"), QPoint(1080, 1080));
+	fixedRow->addRow(QString::fromUtf8("المقاس الثابت:"), featureFixedResolution_);
+	layout->addLayout(fixedRow);
+	connect(featureResolutionControl_, &QCheckBox::toggled, featureFixedResolution_,
+		[this](bool on) { featureFixedResolution_->setEnabled(!on); });
+
+	featureSceneHiding_ = new QCheckBox(QString::fromUtf8("تمكين إخفاء المشاهد"), group);
+	featureSceneHiding_->setToolTip(QString::fromUtf8("إظهار أو إخفاء خيار إخفاء المشاهد في لوحة البيئات."));
+	layout->addWidget(featureSceneHiding_);
+
+	const int idx = boxLayout->indexOf(anchor);
+	boxLayout->insertWidget(idx >= 0 ? idx + 1 : boxLayout->count(), group);
+}
+
 void OBSBasicSettings::LoadGeneralSettings()
 {
 	loading = true;
+
+	if (featureResolutionControl_) {
+		featureResolutionControl_->setChecked(HKFeatures::ResolutionControl());
+		featureSceneHiding_->setChecked(HKFeatures::SceneHiding());
+		const uint32_t curCX = config_get_uint(main->Config(), "Video", "BaseCX");
+		const uint32_t curCY = config_get_uint(main->Config(), "Video", "BaseCY");
+		const int resIndex = featureFixedResolution_->findData(QPoint((int)curCX, (int)curCY));
+		if (resIndex >= 0)
+			featureFixedResolution_->setCurrentIndex(resIndex);
+		featureFixedResolution_->setEnabled(!featureResolutionControl_->isChecked());
+	}
 
 	LoadLanguageList();
 
@@ -3026,6 +3088,18 @@ void OBSBasicSettings::LoadSettings(bool changedOnly)
 
 void OBSBasicSettings::SaveGeneralSettings()
 {
+	if (featureResolutionControl_) {
+		config_set_bool(App()->GetUserConfig(), "BasicWindow", "FeatureResolutionControl",
+				featureResolutionControl_->isChecked());
+		config_set_bool(App()->GetUserConfig(), "BasicWindow", "FeatureSceneHiding",
+				featureSceneHiding_->isChecked());
+		if (!featureResolutionControl_->isChecked()) {
+			const QPoint fixedSize = featureFixedResolution_->currentData().toPoint();
+			main->SetFixedWorkspaceResolution((uint32_t)fixedSize.x(), (uint32_t)fixedSize.y());
+		}
+		main->ApplyHKFeatures();
+	}
+
 	int languageIndex = ui->language->currentIndex();
 	QVariant langData = ui->language->itemData(languageIndex);
 	string language = langData.toString().toStdString();

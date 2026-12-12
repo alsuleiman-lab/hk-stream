@@ -30,6 +30,9 @@
 #include <dialogs/StreamDestinationDialog.hpp>
 #include <workspaces/WorkspaceModel.hpp>
 #include <panels/WorkspacePanel.hpp>
+#include <utility/HKFeatures.hpp>
+#include <QTimer>
+#include <QFileInfo>
 #include <algorithm>
 
 #define STREAMING_START "==== Streaming Start ==============================================="
@@ -380,6 +383,7 @@ void OBSBasic::StreamingStop(int code, QString last_error)
 	}
 
 	streamingStopping = false;
+	ReleaseVideoStreamEndWatch();
 	MultiStreamManager::Instance().StopAllOutputs();
 	OnEvent(OBS_FRONTEND_EVENT_STREAMING_STOPPED);
 
@@ -415,6 +419,101 @@ void OBSBasic::StreamingStop(int code, QString last_error)
 	}
 }
 
+static const char *kVideoStreamSourceName = "ملف بث الفيديو";
+
+void OBSBasic::ReleaseVideoStreamEndWatch()
+{
+	videoStreamEndedSignal_.Disconnect();
+}
+
+bool OBSBasic::PrepareVideoStreamSource()
+{
+	const OBSWorkspace *ws = workspaceManager_ ? workspaceManager_->GetActive() : nullptr;
+	if (!ws || !ws->is_video_stream)
+		return true;
+	if (ws->video_file.empty() || !QFileInfo::exists(QString::fromStdString(ws->video_file))) {
+		ShowStatusBarMessage(QString::fromUtf8("اختر ملف الفيديو أولاً."));
+		return false;
+	}
+
+	OBSSourceAutoRelease sceneSource = obs_frontend_get_current_scene();
+	obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
+	if (!scene)
+		return false;
+
+	OBSDataAutoRelease settings = obs_data_create();
+	obs_data_set_bool(settings, "is_local_file", true);
+	obs_data_set_string(settings, "local_file", ws->video_file.c_str());
+	obs_data_set_bool(settings, "looping", false);
+	obs_data_set_bool(settings, "close_when_inactive", false);
+	obs_data_set_bool(settings, "restart_on_activate", false);
+
+	OBSSourceAutoRelease media = obs_get_source_by_name(kVideoStreamSourceName);
+	if (media) {
+		obs_source_update(media, settings);
+	} else {
+		media = obs_source_create("ffmpeg_source", kVideoStreamSourceName, settings, nullptr);
+		if (!media)
+			return false;
+	}
+
+	obs_sceneitem_t *item = obs_scene_find_source(scene, kVideoStreamSourceName);
+	if (!item) {
+		item = obs_scene_add(scene, media);
+		if (!item)
+			return false;
+		obs_video_info ovi;
+		if (obs_get_video_info(&ovi)) {
+			vec2 pos = {ovi.base_width / 2.0f, ovi.base_height / 2.0f};
+			vec2 bounds = {(float)ovi.base_width, (float)ovi.base_height};
+			obs_sceneitem_set_alignment(item, OBS_ALIGN_CENTER);
+			obs_sceneitem_set_pos(item, &pos);
+			obs_sceneitem_set_bounds_type(item, OBS_BOUNDS_SCALE_INNER);
+			obs_sceneitem_set_bounds_alignment(item, OBS_ALIGN_CENTER);
+			obs_sceneitem_set_bounds(item, &bounds);
+		}
+	}
+	obs_sceneitem_set_visible(item, true);
+
+	// End the broadcast shortly after the video ends so the encoders can flush the last frames.
+	videoStreamEndedSignal_.Disconnect();
+	videoStreamEndedSignal_.Connect(
+		obs_source_get_signal_handler(media), "media_ended",
+		[](void *data, calldata_t *) {
+			auto *window = static_cast<OBSBasic *>(data);
+			QMetaObject::invokeMethod(
+				window,
+				[window]() {
+					QTimer::singleShot(3000, window, [window]() {
+						if (window->outputHandler && window->outputHandler->StreamingActive()) {
+							blog(LOG_INFO, "[HK] Video ended; stopping the video stream");
+							window->StopStreaming();
+						}
+					});
+				},
+				Qt::QueuedConnection);
+		},
+		this);
+
+	obs_source_media_restart(media);
+	return true;
+}
+
+void OBSBasic::ApplyHKFeatures()
+{
+	if (workspacePanel_)
+		workspacePanel_->RefreshAll();
+}
+
+void OBSBasic::SetFixedWorkspaceResolution(uint32_t cx, uint32_t cy)
+{
+	// Never resize the canvas under a running stream or recording.
+	if (outputHandler && outputHandler->Active())
+		return;
+	if (workspacePanel_)
+		workspacePanel_->SetFixedResolution(cx, cy);
+}
+
 void OBSBasic::StreamActionTriggered()
 {
 	if (outputHandler->StreamingActive()) {
@@ -445,7 +544,13 @@ void OBSBasic::StreamActionTriggered()
 
 		StopStreaming();
 	} else {
-		if (!UIValidation::NoSourcesConfirmation(this)) {
+		const OBSWorkspace *videoWs = workspaceManager_ ? workspaceManager_->GetActive() : nullptr;
+		const bool videoStreamMode = videoWs && videoWs->is_video_stream;
+		if (videoStreamMode && workspacePanel_ && !workspacePanel_->EnsureVideoFile())
+			return;
+
+		// A video stream always has a source (the video), so the empty-scene warning does not apply.
+		if (!videoStreamMode && !UIValidation::NoSourcesConfirmation(this)) {
 			return;
 		}
 
@@ -465,7 +570,12 @@ void OBSBasic::StreamActionTriggered()
 				return;
 			}
 			msMgr.SetActiveSessionIds(selectedIds);
-			const QMap<QString, QSize> chosenResolutions = destDialog.GetSelectedResolutions();
+			QMap<QString, QSize> chosenResolutions = destDialog.GetSelectedResolutions();
+			if (!HKFeatures::ResolutionControl()) {
+				// Fixed canvas size: every destination follows the current workspace size.
+				for (auto it = chosenResolutions.begin(); it != chosenResolutions.end(); ++it)
+					it.value() = QSize(0, 0);
+			}
 			for (auto it = chosenResolutions.cbegin(); it != chosenResolutions.cend(); ++it) {
 				msMgr.SetTargetResolution(it.key(), static_cast<uint32_t>(it.value().width()),
 							  static_cast<uint32_t>(it.value().height()));
@@ -580,6 +690,11 @@ void OBSBasic::StreamActionTriggered()
 			if (button == QMessageBox::No) {
 				return;
 			}
+		}
+
+		if (videoStreamMode && !PrepareVideoStreamSource()) {
+			RestoreStreamSessionWorkspaceVideo();
+			return;
 		}
 
 		StartStreaming();

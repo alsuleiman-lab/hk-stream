@@ -515,6 +515,10 @@ public:
 	/* sets the frame rate of the ACTIVE workspace, saves it and applies it (refused while recording / streaming) */
 	bool ApplyActiveWorkspaceFps(uint32_t num, uint32_t den);
 	void RestoreStreamSessionWorkspaceVideo();
+	/* re-reads the HK feature switches (Settings > General > Features) and updates the UI */
+	void ApplyHKFeatures();
+	/* fixed canvas size used when the screen-size control feature is off */
+	void SetFixedWorkspaceResolution(uint32_t cx, uint32_t cy);
 	bool HasStreamSessionVideoOverride() const { return streamSessionVideoOverrideActive_; }
 	void FilterSourcesByCategory(int tabIndex);
 	void RefreshSourceCategoryState();
@@ -774,6 +778,11 @@ private:
 	uint32_t pendingSecondaryRecordingCY_ = 0;
 	std::string streamSessionWorkspaceId_;
 	bool streamSessionVideoOverrideActive_ = false;
+
+	/* Video-stream environment: play the chosen file into the current scene and end the stream with it */
+	bool PrepareVideoStreamSource();
+	void ReleaseVideoStreamEndWatch();
+	OBSSignal videoStreamEndedSignal_;
 
 	int disableOutputsRef = 0;
 
