@@ -9,8 +9,9 @@ namespace HKFeatures {
 inline bool Get(const char *key)
 {
 	config_t *config = App()->GetUserConfig();
-	if (!config || !config_has_user_value(config, "BasicWindow", key))
+	if (!config || !config_has_user_value(config, "BasicWindow", key)) {
 		return true;
+	}
 	return config_get_bool(config, "BasicWindow", key);
 }
 

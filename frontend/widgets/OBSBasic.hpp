@@ -499,13 +499,15 @@ public:
 		OBSBasic *main;
 		explicit InstantSceneChangeScope(OBSBasic *m) : main(m)
 		{
-			if (main)
+			if (main) {
 				main->instantSceneChangeDepth++;
+			}
 		}
 		~InstantSceneChangeScope()
 		{
-			if (main)
+			if (main) {
 				main->instantSceneChangeDepth--;
+			}
 		}
 		InstantSceneChangeScope(const InstantSceneChangeScope &) = delete;
 		InstantSceneChangeScope &operator=(const InstantSceneChangeScope &) = delete;

@@ -1284,10 +1284,12 @@ void OBSBasicSettings::LoadBranchesList()
 void OBSBasicSettings::BuildFeaturesGroup()
 {
 	QWidget *anchor = ui->groupBox_16;
-	QLayout *parentLayout = anchor ? (anchor->parentWidget() ? anchor->parentWidget()->layout() : nullptr) : nullptr;
+	QLayout *parentLayout = anchor ? (anchor->parentWidget() ? anchor->parentWidget()->layout() : nullptr)
+				       : nullptr;
 	auto *boxLayout = qobject_cast<QBoxLayout *>(parentLayout);
-	if (!boxLayout)
+	if (!boxLayout) {
 		return;
+	}
 
 	auto *group = new QGroupBox(QString::fromUtf8("الميزات"), anchor->parentWidget());
 	group->setObjectName("featuresGroupBox");
@@ -1331,8 +1333,9 @@ void OBSBasicSettings::LoadGeneralSettings()
 		const uint32_t curCX = config_get_uint(main->Config(), "Video", "BaseCX");
 		const uint32_t curCY = config_get_uint(main->Config(), "Video", "BaseCY");
 		const int resIndex = featureFixedResolution_->findData(QPoint((int)curCX, (int)curCY));
-		if (resIndex >= 0)
+		if (resIndex >= 0) {
 			featureFixedResolution_->setCurrentIndex(resIndex);
+		}
 		featureFixedResolution_->setEnabled(!featureResolutionControl_->isChecked());
 	}
 

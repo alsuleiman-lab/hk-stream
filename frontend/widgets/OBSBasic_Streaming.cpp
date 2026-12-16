@@ -429,8 +429,9 @@ void OBSBasic::ReleaseVideoStreamEndWatch()
 bool OBSBasic::PrepareVideoStreamSource()
 {
 	const OBSWorkspace *ws = workspaceManager_ ? workspaceManager_->GetActive() : nullptr;
-	if (!ws || !ws->is_video_stream)
+	if (!ws || !ws->is_video_stream) {
 		return true;
+	}
 	if (ws->video_file.empty() || !QFileInfo::exists(QString::fromStdString(ws->video_file))) {
 		ShowStatusBarMessage(QString::fromUtf8("اختر ملف الفيديو أولاً."));
 		return false;
@@ -438,8 +439,9 @@ bool OBSBasic::PrepareVideoStreamSource()
 
 	OBSSourceAutoRelease sceneSource = obs_frontend_get_current_scene();
 	obs_scene_t *scene = sceneSource ? obs_scene_from_source(sceneSource) : nullptr;
-	if (!scene)
+	if (!scene) {
 		return false;
+	}
 
 	OBSDataAutoRelease settings = obs_data_create();
 	obs_data_set_bool(settings, "is_local_file", true);
@@ -453,15 +455,17 @@ bool OBSBasic::PrepareVideoStreamSource()
 		obs_source_update(media, settings);
 	} else {
 		media = obs_source_create("ffmpeg_source", kVideoStreamSourceName, settings, nullptr);
-		if (!media)
+		if (!media) {
 			return false;
+		}
 	}
 
 	obs_sceneitem_t *item = obs_scene_find_source(scene, kVideoStreamSourceName);
 	if (!item) {
 		item = obs_scene_add(scene, media);
-		if (!item)
+		if (!item) {
 			return false;
+		}
 		obs_video_info ovi;
 		if (obs_get_video_info(&ovi)) {
 			vec2 pos = {ovi.base_width / 2.0f, ovi.base_height / 2.0f};
@@ -501,17 +505,20 @@ bool OBSBasic::PrepareVideoStreamSource()
 
 void OBSBasic::ApplyHKFeatures()
 {
-	if (workspacePanel_)
+	if (workspacePanel_) {
 		workspacePanel_->RefreshAll();
+	}
 }
 
 void OBSBasic::SetFixedWorkspaceResolution(uint32_t cx, uint32_t cy)
 {
 	// Never resize the canvas under a running stream or recording.
-	if (outputHandler && outputHandler->Active())
+	if (outputHandler && outputHandler->Active()) {
 		return;
-	if (workspacePanel_)
+	}
+	if (workspacePanel_) {
 		workspacePanel_->SetFixedResolution(cx, cy);
+	}
 }
 
 void OBSBasic::StreamActionTriggered()
@@ -546,8 +553,9 @@ void OBSBasic::StreamActionTriggered()
 	} else {
 		const OBSWorkspace *videoWs = workspaceManager_ ? workspaceManager_->GetActive() : nullptr;
 		const bool videoStreamMode = videoWs && videoWs->is_video_stream;
-		if (videoStreamMode && workspacePanel_ && !workspacePanel_->EnsureVideoFile())
+		if (videoStreamMode && workspacePanel_ && !workspacePanel_->EnsureVideoFile()) {
 			return;
+		}
 
 		// A video stream always has a source (the video), so the empty-scene warning does not apply.
 		if (!videoStreamMode && !UIValidation::NoSourcesConfirmation(this)) {
@@ -558,7 +566,8 @@ void OBSBasic::StreamActionTriggered()
 		QList<MultiStreamTarget> configuredTargets = msMgr.GetSavedTargets();
 
 		if (!configuredTargets.isEmpty()) {
-			const OBSWorkspace *activeWorkspace = workspaceManager_ ? workspaceManager_->GetActive() : nullptr;
+			const OBSWorkspace *activeWorkspace = workspaceManager_ ? workspaceManager_->GetActive()
+										: nullptr;
 			const uint32_t currentCX = activeWorkspace ? activeWorkspace->video.base_cx : 1920;
 			const uint32_t currentCY = activeWorkspace ? activeWorkspace->video.base_cy : 1080;
 			StreamDestinationDialog destDialog(configuredTargets, currentCX, currentCY, this);
@@ -573,8 +582,9 @@ void OBSBasic::StreamActionTriggered()
 			QMap<QString, QSize> chosenResolutions = destDialog.GetSelectedResolutions();
 			if (!HKFeatures::ResolutionControl()) {
 				// Fixed canvas size: every destination follows the current workspace size.
-				for (auto it = chosenResolutions.begin(); it != chosenResolutions.end(); ++it)
+				for (auto it = chosenResolutions.begin(); it != chosenResolutions.end(); ++it) {
 					it.value() = QSize(0, 0);
+				}
 			}
 			for (auto it = chosenResolutions.cbegin(); it != chosenResolutions.cend(); ++it) {
 				msMgr.SetTargetResolution(it.key(), static_cast<uint32_t>(it.value().width()),
@@ -586,7 +596,8 @@ void OBSBasic::StreamActionTriggered()
 			MultiStreamTarget primTarget = msMgr.GetTarget(primaryId);
 			if (primTarget.cx > 0 && primTarget.cy > 0 && workspaceManager_) {
 				const auto *actWs = workspaceManager_->GetActive();
-				if (actWs && (actWs->video.base_cx != primTarget.cx || actWs->video.base_cy != primTarget.cy)) {
+				if (actWs &&
+				    (actWs->video.base_cx != primTarget.cx || actWs->video.base_cy != primTarget.cy)) {
 					streamSessionWorkspaceId_ = actWs->id;
 					streamSessionVideoOverrideActive_ = true;
 					OBSWorkspace sessionWorkspace = *actWs;
@@ -604,16 +615,24 @@ void OBSBasic::StreamActionTriggered()
 				if (ws) {
 					OBSSource currentScene = GetCurrentSceneSource();
 					std::string logicalName = currentScene
-						? OBSWorkspaceManager::GetLogicalSceneName(obs_source_get_name(currentScene)) : std::string();
-					if (logicalName.empty() ||
-					    std::find(ws->scenes.begin(), ws->scenes.end(), logicalName) == ws->scenes.end())
-						logicalName = !ws->active_scene.empty() ? ws->active_scene
-									      : (!ws->scenes.empty() ? ws->scenes.front() : std::string());
+									  ? OBSWorkspaceManager::GetLogicalSceneName(
+										    obs_source_get_name(currentScene))
+									  : std::string();
+					if (logicalName.empty() || std::find(ws->scenes.begin(), ws->scenes.end(),
+									     logicalName) == ws->scenes.end()) {
+						logicalName = !ws->active_scene.empty()
+								      ? ws->active_scene
+								      : (!ws->scenes.empty() ? ws->scenes.front()
+											     : std::string());
+					}
 					if (!logicalName.empty()) {
 						const std::string aspect = OBSWorkspaceManager::GetAspectRatioKey(
 							primTarget.cx, primTarget.cy);
-						const std::string backingName = OBSWorkspaceManager::GetOrCreateBackingScene(
-							logicalName, aspect, ws->id, primTarget.cx, primTarget.cy);
+						const std::string backingName =
+							OBSWorkspaceManager::GetOrCreateBackingScene(logicalName,
+												     aspect, ws->id,
+												     primTarget.cx,
+												     primTarget.cy);
 						obs_source_t *targetScene = obs_get_source_by_name(backingName.c_str());
 						if (targetScene) {
 							obs_frontend_set_current_scene(targetScene);
@@ -637,9 +656,11 @@ void OBSBasic::StreamActionTriggered()
 		} else {
 			QMessageBox msgBox(this);
 			msgBox.setWindowTitle(QString::fromUtf8("إعدادات البث المباشر"));
-			msgBox.setText(QString::fromUtf8("أضف مفتاح البث لمنصة واحدة على الأقل (يوتيوب أو فيسبوك أو تيكتوك أو إنستغرام)، ثم اختر الوجهة والمقاس عند بدء البث."));
+			msgBox.setText(QString::fromUtf8(
+				"أضف مفتاح البث لمنصة واحدة على الأقل (يوتيوب أو فيسبوك أو تيكتوك أو إنستغرام)، ثم اختر الوجهة والمقاس عند بدء البث."));
 			msgBox.setIcon(QMessageBox::Warning);
-			QPushButton *btnSettings = msgBox.addButton(QString::fromUtf8("فتح الإعدادات"), QMessageBox::AcceptRole);
+			QPushButton *btnSettings =
+				msgBox.addButton(QString::fromUtf8("فتح الإعدادات"), QMessageBox::AcceptRole);
 			msgBox.addButton(QString::fromUtf8("إلغاء"), QMessageBox::RejectRole);
 			msgBox.exec();
 			if (msgBox.clickedButton() == btnSettings) {

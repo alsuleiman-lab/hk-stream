@@ -13,7 +13,9 @@
 class OBSBasic;
 class OBSWorkspaceManager;
 struct OBSWorkspace;
-namespace idian { class ToggleSwitch; }
+namespace idian {
+class ToggleSwitch;
+}
 
 class WorkspacePanel : public QWidget {
 	Q_OBJECT
@@ -85,10 +87,10 @@ private:
 	QListWidget *sceneList_ = nullptr;
 
 	// Scene Action Buttons
-	QPushButton *btnAddScene_     = nullptr;
-	QPushButton *btnRemoveScene_  = nullptr;
-	QPushButton *btnRecycleBin_   = nullptr;
-	QPushButton *btnDuplicateWs_  = nullptr;
+	QPushButton *btnAddScene_ = nullptr;
+	QPushButton *btnRemoveScene_ = nullptr;
+	QPushButton *btnRecycleBin_ = nullptr;
+	QPushButton *btnDuplicateWs_ = nullptr;
 	QPushButton *btnToggleHidden_ = nullptr;
 
 	bool showHiddenScenes_ = false;

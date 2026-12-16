@@ -138,7 +138,8 @@ void OBSBasic::StartRecording()
 	// If secondary recording was not explicitly prepared beforehand (e.g. started via hotkey),
 	// restore the saved resolution configuration so both sources/orientations are recorded.
 	if (pendingSecondaryRecordingCX_ == 0 || pendingSecondaryRecordingCY_ == 0) {
-		const char *savedResStr = config_get_string(App()->GetUserConfig(), "BasicWindow", "LastSelectedRecordingResolutions");
+		const char *savedResStr =
+			config_get_string(App()->GetUserConfig(), "BasicWindow", "LastSelectedRecordingResolutions");
 		if (savedResStr && *savedResStr) {
 			QStringList tokens = QString::fromUtf8(savedResStr).split(";", Qt::SkipEmptyParts);
 			if (tokens.size() > 1) {
@@ -168,8 +169,10 @@ void OBSBasic::StartRecording()
 				}
 			}
 		} else {
-			uint32_t sCX = config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCX");
-			uint32_t sCY = config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCY");
+			uint32_t sCX =
+				config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCX");
+			uint32_t sCY =
+				config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCY");
 			if (sCX > 0 && sCY > 0) {
 				pendingSecondaryRecordingCX_ = sCX;
 				pendingSecondaryRecordingCY_ = sCY;
@@ -322,18 +325,25 @@ void OBSBasic::RecordingFileChanged(QString lastRecordingPath)
 
 bool OBSBasic::ActivateWorkspaceRecordingScene(uint32_t cx, uint32_t cy)
 {
-	if (!workspaceManager_) return true;
+	if (!workspaceManager_) {
+		return true;
+	}
 
 	const OBSWorkspace *workspace = workspaceManager_->GetActive();
-	if (!workspace) return true;
+	if (!workspace) {
+		return true;
+	}
 
 	if (workspace->video.base_cx != cx || workspace->video.base_cy != cy) {
-		if (workspacePanel_)
+		if (workspacePanel_) {
 			workspacePanel_->CaptureActiveSceneLayout();
+		}
 		workspaceManager_->SetWorkspaceResolution(workspace->id, cx, cy);
 		workspace = workspaceManager_->GetActive();
 	}
-	if (!workspace) return false;
+	if (!workspace) {
+		return false;
+	}
 
 	obs_video_info currentVideo{};
 	if (!obs_get_video_info(&currentVideo) || currentVideo.base_width != cx || currentVideo.base_height != cy ||
@@ -344,29 +354,33 @@ bool OBSBasic::ActivateWorkspaceRecordingScene(uint32_t cx, uint32_t cy)
 
 	OBSSource currentScene = GetCurrentSceneSource();
 	const char *currentSceneName = currentScene ? obs_source_get_name(currentScene) : nullptr;
-	std::string logicalName = OBSWorkspaceManager::GetLogicalSceneName(
-		currentSceneName ? currentSceneName : "");
+	std::string logicalName = OBSWorkspaceManager::GetLogicalSceneName(currentSceneName ? currentSceneName : "");
 	if (logicalName.empty()) {
 		logicalName = !workspace->active_scene.empty()
-				     ? workspace->active_scene
-				     : (!workspace->scenes.empty() ? workspace->scenes.front() : "");
+				      ? workspace->active_scene
+				      : (!workspace->scenes.empty() ? workspace->scenes.front() : "");
 	}
-	if (logicalName.empty()) return false;
+	if (logicalName.empty()) {
+		return false;
+	}
 
 	const std::string aspect = OBSWorkspaceManager::GetAspectRatioKey(cx, cy);
-	const std::string backingName = OBSWorkspaceManager::GetOrCreateBackingScene(
-		logicalName, aspect, workspace->id, cx, cy);
+	const std::string backingName =
+		OBSWorkspaceManager::GetOrCreateBackingScene(logicalName, aspect, workspace->id, cx, cy);
 	obs_source_t *recordingScene = obs_get_source_by_name(backingName.c_str());
 	if (recordingScene) {
 		obs_frontend_set_current_scene(recordingScene);
 		obs_source_release(recordingScene);
-		if (workspacePanel_)
+		if (workspacePanel_) {
 			workspacePanel_->ApplySceneLayout(aspect);
+		}
 		workspaceManager_->SetActiveScene(workspace->id, logicalName);
 		workspaceManager_->Save();
-		blog(LOG_INFO, "[HK Stream] Recording primary scene normalized to '%s' (%ux%u)",
-		     backingName.c_str(), cx, cy);
-		if (workspacePanel_) workspacePanel_->RefreshAll();
+		blog(LOG_INFO, "[HK Stream] Recording primary scene normalized to '%s' (%ux%u)", backingName.c_str(),
+		     cx, cy);
+		if (workspacePanel_) {
+			workspacePanel_->RefreshAll();
+		}
 		return true;
 	} else {
 		blog(LOG_ERROR, "[HK Stream] Could not resolve recording scene '%s'", backingName.c_str());
@@ -404,8 +418,12 @@ void OBSBasic::RecordActionTriggered()
 					curCY = activeWorkspace->video.base_cy;
 				}
 			}
-			if (curCX == 0) curCX = 1920;
-			if (curCY == 0) curCY = 1080;
+			if (curCX == 0) {
+				curCX = 1920;
+			}
+			if (curCY == 0) {
+				curCY = 1080;
+			}
 
 			// With the screen-size control feature off the size is fixed: never ask.
 			const bool askResolution = HKFeatures::ResolutionControl();
@@ -445,27 +463,41 @@ void OBSBasic::RecordActionTriggered()
 
 			config_set_uint(App()->GetUserConfig(), "BasicWindow", "DefaultRecordingCX", chosenCX);
 			config_set_uint(App()->GetUserConfig(), "BasicWindow", "DefaultRecordingCY", chosenCY);
-			config_set_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCX", pendingSecondaryRecordingCX_);
-			config_set_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCY", pendingSecondaryRecordingCY_);
+			config_set_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCX",
+					pendingSecondaryRecordingCX_);
+			config_set_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCY",
+					pendingSecondaryRecordingCY_);
 			config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
 
-			if (!ActivateWorkspaceRecordingScene(chosenCX, chosenCY)) return;
+			if (!ActivateWorkspaceRecordingScene(chosenCX, chosenCY)) {
+				return;
+			}
 		} else {
 			uint32_t curCX = config_get_uint(activeConfiguration, "Video", "BaseCX");
 			uint32_t curCY = config_get_uint(activeConfiguration, "Video", "BaseCY");
-			if (curCX == 0) curCX = 1920;
-			if (curCY == 0) curCY = 1080;
+			if (curCX == 0) {
+				curCX = 1920;
+			}
+			if (curCY == 0) {
+				curCY = 1080;
+			}
 
-			uint32_t chosenCX = config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultRecordingCX");
-			uint32_t chosenCY = config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultRecordingCY");
+			uint32_t chosenCX =
+				config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultRecordingCX");
+			uint32_t chosenCY =
+				config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultRecordingCY");
 			if (chosenCX == 0 || chosenCY == 0) {
 				chosenCX = curCX;
 				chosenCY = curCY;
 			}
-			pendingSecondaryRecordingCX_ = config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCX");
-			pendingSecondaryRecordingCY_ = config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCY");
+			pendingSecondaryRecordingCX_ =
+				config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCX");
+			pendingSecondaryRecordingCY_ =
+				config_get_uint(App()->GetUserConfig(), "BasicWindow", "DefaultSecondaryRecordingCY");
 
-			if (!ActivateWorkspaceRecordingScene(chosenCX, chosenCY)) return;
+			if (!ActivateWorkspaceRecordingScene(chosenCX, chosenCY)) {
+				return;
+			}
 		}
 
 		StartRecording();
@@ -482,8 +514,7 @@ bool OBSBasic::RecordingActive()
 
 void OBSBasic::PauseRecording()
 {
-	if (!outputHandler || !outputHandler->fileOutput ||
-	    os_atomic_load_bool(&recording_paused)) {
+	if (!outputHandler || !outputHandler->fileOutput || os_atomic_load_bool(&recording_paused)) {
 		return;
 	}
 
@@ -520,8 +551,7 @@ void OBSBasic::PauseRecording()
 
 void OBSBasic::UnpauseRecording()
 {
-	if (!outputHandler || !outputHandler->fileOutput ||
-	    !os_atomic_load_bool(&recording_paused)) {
+	if (!outputHandler || !outputHandler->fileOutput || !os_atomic_load_bool(&recording_paused)) {
 		return;
 	}
 

@@ -44,11 +44,13 @@ namespace {
 class SceneActionButton final : public QToolButton {
 public:
 	SceneActionButton(const QString &iconPath, const QString &accessibleName, QWidget *parent)
-		: QToolButton(parent), iconPath_(iconPath)
+		: QToolButton(parent),
+		  iconPath_(iconPath)
 	{
 		QFile file(iconPath_);
-		if (file.open(QIODevice::ReadOnly))
+		if (file.open(QIODevice::ReadOnly)) {
 			iconSvg_ = file.readAll();
+		}
 		setText(QString());
 		setAccessibleName(accessibleName);
 		setToolTip(accessibleName);
@@ -62,20 +64,25 @@ protected:
 	void paintEvent(QPaintEvent *event) override
 	{
 		QToolButton::paintEvent(event);
-		if (iconSvg_.isEmpty())
+		if (iconSvg_.isEmpty()) {
 			return;
+		}
 
 		QByteArray themedSvg = iconSvg_;
-		const QPalette::ColorRole iconRole = property("interactionEnabled").isValid()
-			? (property("interactionEnabled").toBool() ? QPalette::ButtonText :
-			   (property("selected").toBool() ? QPalette::HighlightedText : QPalette::ButtonText))
-			: (property("selected").toBool() ? QPalette::HighlightedText : QPalette::Link);
+		const QPalette::ColorRole iconRole =
+			property("interactionEnabled").isValid()
+				? (property("interactionEnabled").toBool()
+					   ? QPalette::ButtonText
+					   : (property("selected").toBool() ? QPalette::HighlightedText
+									    : QPalette::ButtonText))
+				: (property("selected").toBool() ? QPalette::HighlightedText : QPalette::Link);
 		themedSvg.replace("currentColor", palette().color(iconRole).name(QColor::HexRgb).toUtf8());
 		QSvgRenderer renderer(themedSvg);
 		QPainter painter(this);
 		painter.setRenderHint(QPainter::Antialiasing);
 		const qreal iconSize = 18.0;
-		renderer.render(&painter, QRectF((width() - iconSize) / 2.0, (height() - iconSize) / 2.0, iconSize, iconSize));
+		renderer.render(&painter,
+				QRectF((width() - iconSize) / 2.0, (height() - iconSize) / 2.0, iconSize, iconSize));
 	}
 
 private:
@@ -97,12 +104,14 @@ struct InteractiveTriggerSearchContext {
 static bool FindInteractiveTriggerItem(obs_scene_t *scene, obs_sceneitem_t *item, void *opaque)
 {
 	auto *context = static_cast<InteractiveTriggerSearchContext *>(opaque);
-	if (!context || !obs_sceneitem_visible(item))
+	if (!context || !obs_sceneitem_visible(item)) {
 		return true;
+	}
 
 	obs_source_t *source = obs_sceneitem_get_source(item);
-	if (!source)
+	if (!source) {
 		return true;
+	}
 
 	const std::string logicalName = OBSWorkspaceManager::GetLogicalSourceName(obs_source_get_name(source));
 	if (context->manager->GetSourceCategory(context->workspaceId, logicalName) == 1) {
@@ -126,17 +135,17 @@ static bool FindInteractiveTriggerItem(obs_scene_t *scene, obs_sceneitem_t *item
 	return keepSearching;
 }
 
-static std::string FindInteractiveTriggerSource(const OBSWorkspaceManager *manager,
-							const OBSWorkspace &workspace,
-							const std::string &sceneName)
+static std::string FindInteractiveTriggerSource(const OBSWorkspaceManager *manager, const OBSWorkspace &workspace,
+						const std::string &sceneName)
 {
-	const std::string aspect = OBSWorkspaceManager::GetAspectRatioKey(
-		workspace.video.base_cx, workspace.video.base_cy);
+	const std::string aspect =
+		OBSWorkspaceManager::GetAspectRatioKey(workspace.video.base_cx, workspace.video.base_cy);
 	const std::string backingName = OBSWorkspaceManager::GetBackingSceneName(
 		sceneName, aspect, workspace.id, workspace.video.base_cx, workspace.video.base_cy);
 	obs_source_t *sceneSource = obs_get_source_by_name(backingName.c_str());
-	if (!sceneSource)
+	if (!sceneSource) {
 		return {};
+	}
 
 	std::string sourceName;
 	if (obs_scene_t *scene = obs_scene_from_source(sceneSource)) {
@@ -155,8 +164,9 @@ static bool CaptureSceneItemLayout(obs_scene_t *scene, obs_sceneitem_t *item, vo
 	const std::string path = context->path + "/" + std::to_string(itemId);
 	// The scene item returns a borrowed pointer. Own a reference while capturing.
 	obs_source_t *source = obs_source_get_ref(obs_sceneitem_get_source(item));
-	if (!source)
+	if (!source) {
 		return true;
+	}
 
 	SceneItemTransform saved;
 	saved.id = itemId;
@@ -187,20 +197,22 @@ static bool CaptureSceneItemLayout(obs_scene_t *scene, obs_sceneitem_t *item, vo
 	if (obs_sceneitem_is_group(item)) {
 		obs_sceneitem_group_enum_items(item, CaptureSceneItemLayout, &childContext);
 	} else if (obs_source_get_type(source) == OBS_SOURCE_TYPE_SCENE) {
-		if (obs_scene_t *nested = obs_scene_from_source(source))
+		if (obs_scene_t *nested = obs_scene_from_source(source)) {
 			obs_scene_enum_items(nested, CaptureSceneItemLayout, &childContext);
+		}
 	}
 	obs_source_release(source);
 	UNUSED_PARAMETER(scene);
 	return true;
 }
 
-}
+} // namespace
 
 class SceneDragHandle : public QLabel {
 public:
 	explicit SceneDragHandle(const QString &sceneName, QWidget *parent = nullptr)
-		: QLabel("🎬", parent), sceneName_(sceneName)
+		: QLabel("🎬", parent),
+		  sceneName_(sceneName)
 	{
 		setCursor(Qt::OpenHandCursor);
 		setToolTip("انقر واسحب هنا لإعادة ترتيب المشهد لأعلى أو لأسفل");
@@ -225,10 +237,12 @@ protected:
 
 	void mouseMoveEvent(QMouseEvent *event) override
 	{
-		if (!(event->buttons() & Qt::LeftButton))
+		if (!(event->buttons() & Qt::LeftButton)) {
 			return;
-		if ((event->pos() - dragStartPos_).manhattanLength() < QApplication::startDragDistance())
+		}
+		if ((event->pos() - dragStartPos_).manhattanLength() < QApplication::startDragDistance()) {
 			return;
+		}
 
 		auto *drag = new QDrag(this);
 		auto *mime = new QMimeData();
@@ -261,10 +275,7 @@ private:
 
 class WorkspaceSceneList : public QListWidget {
 public:
-	explicit WorkspaceSceneList(QWidget *parent = nullptr) : QListWidget(parent)
-	{
-		setAcceptDrops(true);
-	}
+	explicit WorkspaceSceneList(QWidget *parent = nullptr) : QListWidget(parent) { setAcceptDrops(true); }
 
 	std::function<void(int fromRow, int toRow)> onMoveScene;
 
@@ -290,10 +301,13 @@ protected:
 	void dropEvent(QDropEvent *event) override
 	{
 		if (event->mimeData()->hasFormat("application/x-obs-workspace-scene")) {
-			QString sceneName = QString::fromUtf8(event->mimeData()->data("application/x-obs-workspace-scene"));
+			QString sceneName =
+				QString::fromUtf8(event->mimeData()->data("application/x-obs-workspace-scene"));
 			QListWidgetItem *targetItem = itemAt(event->position().toPoint());
 			int targetRow = targetItem ? row(targetItem) : count() - 1;
-			if (targetRow < 0) targetRow = 0;
+			if (targetRow < 0) {
+				targetRow = 0;
+			}
 
 			int srcRow = -1;
 			for (int i = 0; i < count(); ++i) {
@@ -316,7 +330,9 @@ protected:
 static void frontend_event_handler(enum obs_frontend_event event, void *private_data)
 {
 	auto *panel = static_cast<WorkspacePanel *>(private_data);
-	if (!panel) return;
+	if (!panel) {
+		return;
+	}
 
 	if (event == OBS_FRONTEND_EVENT_SCENE_CHANGED) {
 		QMetaObject::invokeMethod(panel, "OnOBSSceneChanged", Qt::QueuedConnection);
@@ -326,7 +342,9 @@ static void frontend_event_handler(enum obs_frontend_event event, void *private_
 }
 
 WorkspacePanel::WorkspacePanel(OBSWorkspaceManager *mgr, OBSBasic *main, QWidget *parent)
-	: QWidget(parent), mgr_(mgr), main_(main)
+	: QWidget(parent),
+	  mgr_(mgr),
+	  main_(main)
 {
 	static const int cairoFontId = QFontDatabase::addApplicationFont(":/res/fonts/Cairo-Variable.ttf");
 	Q_UNUSED(cairoFontId);
@@ -378,8 +396,9 @@ void WorkspacePanel::BuildUI()
 	comboWorkspace_->setFixedHeight(28);
 	comboWorkspace_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	connect(comboWorkspace_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int index) {
-		if (index >= 0)
+		if (index >= 0) {
 			OnWorkspaceSelected(comboWorkspace_->itemData(index).toString());
+		}
 	});
 
 	btnDuplicateWs_ = new QPushButton("📋 تكرار البيئة", wsBarWidget);
@@ -406,8 +425,7 @@ void WorkspacePanel::BuildUI()
 	interactiveModeLayout->addWidget(interactiveModeToggle_);
 	titleRow->addWidget(btnDuplicateWs_);
 	titleRow->addWidget(interactiveModeWidget);
-	connect(interactiveModeToggle_, &QAbstractButton::toggled,
-		this, &WorkspacePanel::OnInteractiveModeToggled);
+	connect(interactiveModeToggle_, &QAbstractButton::toggled, this, &WorkspacePanel::OnInteractiveModeToggled);
 	titleRow->addWidget(comboWorkspace_, 1);
 	wsBarLayout->addLayout(titleRow);
 
@@ -428,13 +446,16 @@ void WorkspacePanel::BuildUI()
 	comboRes_ = new QComboBox(resBox);
 	comboRes_->setObjectName("comboRes");
 	comboRes_->setIconSize(QSize(22, 22));
-	comboRes_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(16, 9, 22), "1920 × 1080 (Full HD عريض 16:9)", QPoint(1920, 1080));
-	comboRes_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(9, 16, 22), "1080 × 1920 (Full HD طولي 9:16)", QPoint(1080, 1920));
-	comboRes_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(1, 1, 22), "1080 × 1080 (مربع Square 1:1)", QPoint(1080, 1080));
+	comboRes_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(16, 9, 22), "1920 × 1080 (Full HD عريض 16:9)",
+			   QPoint(1920, 1080));
+	comboRes_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(9, 16, 22), "1080 × 1920 (Full HD طولي 9:16)",
+			   QPoint(1080, 1920));
+	comboRes_->addItem(RecordingResolutionDialog::MakeAspectRatioIcon(1, 1, 22), "1080 × 1080 (مربع Square 1:1)",
+			   QPoint(1080, 1080));
 	comboRes_->setCursor(Qt::PointingHandCursor);
 
-	connect(comboRes_, QOverload<int>::of(&QComboBox::currentIndexChanged),
-		this, &WorkspacePanel::OnResolutionChanged);
+	connect(comboRes_, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+		&WorkspacePanel::OnResolutionChanged);
 
 	resLayout->addWidget(comboRes_, 1);
 	mainLayout->addWidget(resBox);
@@ -467,8 +488,9 @@ void WorkspacePanel::BuildUI()
 	btnOpenVideoFolder_->setCursor(Qt::PointingHandCursor);
 	connect(btnOpenVideoFolder_, &QPushButton::clicked, this, [this]() {
 		const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
-		if (!active)
+		if (!active) {
 			return;
+		}
 		QFileInfo info(QString::fromStdString(active->video_file));
 		const QString dir = info.exists() ? info.absolutePath()
 						  : QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
@@ -479,8 +501,9 @@ void WorkspacePanel::BuildUI()
 	btnStartVideoStream_->setFixedHeight(28);
 	btnStartVideoStream_->setCursor(Qt::PointingHandCursor);
 	connect(btnStartVideoStream_, &QPushButton::clicked, this, [this]() {
-		if (main_)
+		if (main_) {
 			main_->StreamActionTriggered();
+		}
 	});
 	videoButtons->addWidget(btnStartVideoStream_, 2);
 	videoButtons->addWidget(btnPickVideo_, 2);
@@ -576,29 +599,34 @@ void WorkspacePanel::RefreshAll()
 
 void WorkspacePanel::ApplyFeatureVisibility()
 {
-	if (resBox_)
+	if (resBox_) {
 		resBox_->setVisible(HKFeatures::ResolutionControl());
-	if (btnToggleHidden_)
+	}
+	if (btnToggleHidden_) {
 		btnToggleHidden_->setVisible(HKFeatures::SceneHiding());
+	}
 }
 
 void WorkspacePanel::UpdateVideoStreamRow()
 {
-	if (!videoBox_)
+	if (!videoBox_) {
 		return;
+	}
 	const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
 	const bool isVideo = active && active->is_video_stream;
 	videoBox_->setVisible(isVideo);
-	if (!isVideo)
+	if (!isVideo) {
 		return;
+	}
 	const QString file = QString::fromStdString(active->video_file);
 	const bool hasFile = !file.isEmpty() && QFileInfo::exists(file);
-	if (file.isEmpty())
+	if (file.isEmpty()) {
 		lblVideoFile_->setText("لم يتم اختيار فيديو بعد.");
-	else if (!hasFile)
+	} else if (!hasFile) {
 		lblVideoFile_->setText("الملف غير موجود: " + QDir::toNativeSeparators(file));
-	else
+	} else {
 		lblVideoFile_->setText(QDir::toNativeSeparators(file));
+	}
 	const bool streaming = obs_frontend_streaming_active();
 	btnStartVideoStream_->setVisible(hasFile);
 	btnStartVideoStream_->setText(streaming ? "⏹️ إيقاف البث" : "▶️ بدء البث");
@@ -607,29 +635,34 @@ void WorkspacePanel::UpdateVideoStreamRow()
 
 void WorkspacePanel::SetFixedResolution(uint32_t cx, uint32_t cy)
 {
-	if (!comboRes_)
+	if (!comboRes_) {
 		return;
+	}
 	const int index = comboRes_->findData(QPoint((int)cx, (int)cy));
-	if (index >= 0 && index != comboRes_->currentIndex())
+	if (index >= 0 && index != comboRes_->currentIndex()) {
 		comboRes_->setCurrentIndex(index); // triggers OnResolutionChanged
+	}
 }
 
 bool WorkspacePanel::PickVideoFile()
 {
 	const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
-	if (!active)
+	if (!active) {
 		return false;
+	}
 	QString startDir;
 	QFileInfo info(QString::fromStdString(active->video_file));
-	if (info.exists())
+	if (info.exists()) {
 		startDir = info.absolutePath();
-	else
+	} else {
 		startDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+	}
 	const QString file = QFileDialog::getOpenFileName(
 		this, "اختيار فيديو البث", startDir,
 		"الفيديو (*.mp4 *.mkv *.mov *.avi *.webm *.flv *.ts *.m4v *.wmv);;كل الملفات (*.*)");
-	if (file.isEmpty())
+	if (file.isEmpty()) {
 		return false;
+	}
 	mgr_->SetWorkspaceVideoFile(active->id, file.toStdString());
 	UpdateVideoStreamRow();
 	return true;
@@ -638,19 +671,24 @@ bool WorkspacePanel::PickVideoFile()
 bool WorkspacePanel::EnsureVideoFile()
 {
 	const OBSWorkspace *active = mgr_ ? mgr_->GetActive() : nullptr;
-	if (!active)
+	if (!active) {
 		return false;
-	if (!active->video_file.empty() && QFileInfo::exists(QString::fromStdString(active->video_file)))
+	}
+	if (!active->video_file.empty() && QFileInfo::exists(QString::fromStdString(active->video_file))) {
 		return true;
-	if (!PickVideoFile())
+	}
+	if (!PickVideoFile()) {
 		return false;
+	}
 	active = mgr_->GetActive();
 	return active && QFileInfo::exists(QString::fromStdString(active->video_file));
 }
 
 void WorkspacePanel::UpdateWorkspaceButtons()
 {
-	if (!mgr_ || !comboWorkspace_) return;
+	if (!mgr_ || !comboWorkspace_) {
+		return;
+	}
 
 	const auto &workspaces = mgr_->GetWorkspaces();
 	const OBSWorkspace *active = mgr_->GetActive();
@@ -665,28 +703,39 @@ void WorkspacePanel::UpdateWorkspaceButtons()
 		QString name = QString::fromStdString(ws.name);
 
 		QString iconStr = "📁";
-		if (ws.id == "ws_live")   iconStr = "📡";
-		else if (ws.id == "ws_lesson") iconStr = "📚";
-		else if (ws.id == "ws_misc")   iconStr = "🎛️";
-		else if (ws.is_video_stream)   iconStr = "🎬";
+		if (ws.id == "ws_live") {
+			iconStr = "📡";
+		} else if (ws.id == "ws_lesson") {
+			iconStr = "📚";
+		} else if (ws.id == "ws_misc") {
+			iconStr = "🎛️";
+		} else if (ws.is_video_stream) {
+			iconStr = "🎬";
+		}
 
 		const int index = comboWorkspace_->count();
 		comboWorkspace_->addItem(name + "  " + iconStr, id);
-		if (ws.id == active_id)
+		if (ws.id == active_id) {
 			activeIndex = index;
+		}
 	}
 
-	if (activeIndex >= 0)
+	if (activeIndex >= 0) {
 		comboWorkspace_->setCurrentIndex(activeIndex);
+	}
 	comboWorkspace_->blockSignals(false);
 }
 
 void WorkspacePanel::UpdateResolutionDisplay()
 {
-	if (!mgr_ || !comboRes_) return;
+	if (!mgr_ || !comboRes_) {
+		return;
+	}
 
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active) return;
+	if (!active) {
+		return;
+	}
 	if (interactiveModeToggle_) {
 		QSignalBlocker blocker(interactiveModeToggle_);
 		interactiveModeToggle_->setStatus(active->interactive_mode_enabled);
@@ -704,8 +753,9 @@ void WorkspacePanel::UpdateResolutionDisplay()
 		}
 	}
 	if (foundIdx < 0) {
-		const double currentAspect = active->video.base_cy
-			? static_cast<double>(active->video.base_cx) / active->video.base_cy : 16.0 / 9.0;
+		const double currentAspect =
+			active->video.base_cy ? static_cast<double>(active->video.base_cx) / active->video.base_cy
+					      : 16.0 / 9.0;
 		double bestDistance = std::numeric_limits<double>::max();
 		for (int i = 0; i < comboRes_->count(); ++i) {
 			const QPoint pt = comboRes_->itemData(i).toPoint();
@@ -723,14 +773,17 @@ void WorkspacePanel::UpdateResolutionDisplay()
 
 void WorkspacePanel::OnInteractiveModeToggled(bool enabled)
 {
-	if (!mgr_ || !interactiveModeToggle_)
+	if (!mgr_ || !interactiveModeToggle_) {
 		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active)
+	if (!active) {
 		return;
+	}
 	OBSWorkspace *workspace = mgr_->GetById(active->id);
-	if (!workspace)
+	if (!workspace) {
 		return;
+	}
 
 	const bool previous = workspace->interactive_mode_enabled;
 	workspace->interactive_mode_enabled = enabled;
@@ -745,22 +798,28 @@ void WorkspacePanel::OnInteractiveModeToggled(bool enabled)
 	UpdateSmartDirectorConfig();
 	if (enabled) {
 		OBSSourceAutoRelease current = obs_frontend_get_current_scene();
-		if (current)
+		if (current) {
 			SmartDirector::Instance().SelectScene(
 				OBSWorkspaceManager::GetLogicalSceneName(obs_source_get_name(current)));
+		}
 	}
 }
 
 static bool IsAspectKey(const std::string &str)
 {
-	if (str == "16:9" || str == "9:16" || str == "1:1" || str == "4:3" || str == "4:5" || str == "16:10" || str == "21:9") {
+	if (str == "16:9" || str == "9:16" || str == "1:1" || str == "4:3" || str == "4:5" || str == "16:10" ||
+	    str == "21:9") {
 		return true;
 	}
 	size_t colon = str.find(':');
 	if (colon != std::string::npos && colon > 0 && colon < str.size() - 1) {
 		for (size_t i = 0; i < str.size(); ++i) {
-			if (i == colon) continue;
-			if (!isdigit(static_cast<unsigned char>(str[i]))) return false;
+			if (i == colon) {
+				continue;
+			}
+			if (!isdigit(static_cast<unsigned char>(str[i]))) {
+				return false;
+			}
 		}
 		return true;
 	}
@@ -773,26 +832,32 @@ static std::string GetLogicalSceneName(const std::string &name)
 }
 
 static std::string GetOrCreateBackingScene(const std::string &logicalName, const std::string &aspect_key,
-							   const std::string &workspace_id, uint32_t cx, uint32_t cy)
+					   const std::string &workspace_id, uint32_t cx, uint32_t cy)
 {
 	return OBSWorkspaceManager::GetOrCreateBackingScene(logicalName, aspect_key, workspace_id, cx, cy);
 }
 
 void WorkspacePanel::ActivateCurrentWorkspaceScene()
 {
-	if (!mgr_) return;
+	if (!mgr_) {
+		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active) return;
+	if (!active) {
+		return;
+	}
 
 	const std::string logicalName = !active->active_scene.empty()
-		? active->active_scene
-		: (!active->scenes.empty() ? active->scenes.front() : std::string());
-	if (logicalName.empty()) return;
+						? active->active_scene
+						: (!active->scenes.empty() ? active->scenes.front() : std::string());
+	if (logicalName.empty()) {
+		return;
+	}
 
-	const std::string aspectKey = OBSWorkspaceManager::GetAspectRatioKey(
-		active->video.base_cx, active->video.base_cy);
+	const std::string aspectKey =
+		OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
 	const std::string backingName = GetOrCreateBackingScene(logicalName, aspectKey, active->id,
-		active->video.base_cx, active->video.base_cy);
+								active->video.base_cx, active->video.base_cy);
 	obs_source_t *sceneSrc = obs_get_source_by_name(backingName.c_str());
 	if (sceneSrc) {
 		obs_frontend_set_current_scene(sceneSrc);
@@ -803,16 +868,20 @@ void WorkspacePanel::ActivateCurrentWorkspaceScene()
 
 void WorkspacePanel::CaptureCurrentSceneLayout(const std::string &aspect_key)
 {
-	if (!mgr_ || aspect_key.empty())
+	if (!mgr_ || aspect_key.empty()) {
 		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active)
+	if (!active) {
 		return;
-	if (aspect_key != OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy))
+	}
+	if (aspect_key != OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy)) {
 		return;
+	}
 	obs_source_t *source = obs_frontend_get_current_scene();
-	if (!source)
+	if (!source) {
 		return;
+	}
 	const std::string logicalScene = GetLogicalSceneName(obs_source_get_name(source));
 	const std::string expectedScene = OBSWorkspaceManager::GetBackingSceneName(
 		logicalScene, aspect_key, active->id, active->video.base_cx, active->video.base_cy);
@@ -827,31 +896,36 @@ void WorkspacePanel::CaptureCurrentSceneLayout(const std::string &aspect_key)
 		obs_scene_enum_items(scene, CaptureSceneItemLayout, &context);
 	}
 	obs_source_release(source);
-	if (!logicalScene.empty())
+	if (!logicalScene.empty()) {
 		mgr_->SaveSceneLayout(active->id, logicalScene, aspect_key, items);
+	}
 }
 
 void WorkspacePanel::CaptureActiveSceneLayout()
 {
-	if (!mgr_)
+	if (!mgr_) {
 		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active)
+	if (!active) {
 		return;
-	CaptureCurrentSceneLayout(OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx,
-												 active->video.base_cy));
+	}
+	CaptureCurrentSceneLayout(OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy));
 }
 
 void WorkspacePanel::ApplyCurrentSceneLayout(const std::string &aspect_key)
 {
-	if (!mgr_ || aspect_key.empty())
+	if (!mgr_ || aspect_key.empty()) {
 		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active)
+	if (!active) {
 		return;
+	}
 	obs_source_t *source = obs_frontend_get_current_scene();
-	if (!source)
+	if (!source) {
 		return;
+	}
 	const std::string logicalScene = GetLogicalSceneName(obs_source_get_name(source));
 	const std::string expectedScene = OBSWorkspaceManager::GetBackingSceneName(
 		logicalScene, aspect_key, active->id, active->video.base_cx, active->video.base_cy);
@@ -863,8 +937,9 @@ void WorkspacePanel::ApplyCurrentSceneLayout(const std::string &aspect_key)
 	// The exact-size scene owns its saved positions, crops and item processing.
 	// Workspace snapshots are recovery data, not newer than the scene's edits.
 	// Replaying them here silently overwrote changes made before closing HK.
-	if (scene)
+	if (scene) {
 		obs_scene_set_custom_size(scene, true, active->video.base_cx, active->video.base_cy);
+	}
 	obs_source_release(source);
 }
 
@@ -875,11 +950,15 @@ void WorkspacePanel::ApplySceneLayout(const std::string &aspect_key)
 
 void WorkspacePanel::OnResolutionChanged(int index)
 {
-	if (!mgr_ || index < 0) return;
+	if (!mgr_ || index < 0) {
+		return;
+	}
 	OBSBasic::InstantSceneChangeScope instantSceneChange(main_);
 
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active) return;
+	if (!active) {
+		return;
+	}
 
 	QPoint pt = comboRes_->itemData(index).toPoint();
 	uint32_t cx = (uint32_t)pt.x();
@@ -890,21 +969,26 @@ void WorkspacePanel::OnResolutionChanged(int index)
 	// Get current active scene and aspect key BEFORE switching
 	obs_source_t *cur_src = obs_frontend_get_current_scene();
 	std::string cur_obs_name = cur_src ? obs_source_get_name(cur_src) : "";
-	if (cur_src) obs_source_release(cur_src);
+	if (cur_src) {
+		obs_source_release(cur_src);
+	}
 
 	std::string cur_logical_name = GetLogicalSceneName(cur_obs_name);
-	if (cur_logical_name.empty() && !active->active_scene.empty())
+	if (cur_logical_name.empty() && !active->active_scene.empty()) {
 		cur_logical_name = active->active_scene;
-	if (cur_logical_name.empty() && !active->scenes.empty())
+	}
+	if (cur_logical_name.empty() && !active->scenes.empty()) {
 		cur_logical_name = active->scenes[0];
-	const std::string old_aspect = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx,
-												 active->video.base_cy);
+	}
+	const std::string old_aspect =
+		OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
 	CaptureCurrentSceneLayout(old_aspect);
 
 	mgr_->SetWorkspaceResolution(active->id, cx, cy);
 
-	if (main_)
+	if (main_) {
 		main_->ApplyWorkspaceVideo(*active);
+	}
 
 	// Each backing scene owns its scene-item transforms. Let OBS retain those
 	// transforms on the scene items instead of replaying source-level snapshots.
@@ -924,12 +1008,11 @@ void WorkspacePanel::OnResolutionChanged(int index)
 	mgr_->Save();
 }
 
-
-
-
 void WorkspacePanel::UpdateSceneList()
 {
-	if (!mgr_ || !sceneList_) return;
+	if (!mgr_ || !sceneList_) {
+		return;
+	}
 
 	updatingSelection_ = true;
 	sceneList_->clear();
@@ -943,13 +1026,16 @@ void WorkspacePanel::UpdateSceneList()
 	// Current OBS active scene
 	obs_source_t *cur_src = obs_frontend_get_current_scene();
 	std::string current_obs_scene_name = cur_src ? obs_source_get_name(cur_src) : "";
-	if (cur_src) obs_source_release(cur_src);
+	if (cur_src) {
+		obs_source_release(cur_src);
+	}
 
 	std::string current_logical_name = GetLogicalSceneName(current_obs_scene_name);
 
 	QListWidgetItem *itemToSelect = nullptr;
 
-	std::string current_aspect_key = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
+	std::string current_aspect_key =
+		OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
 	for (const auto &scene_name : active->scenes) {
 		const bool sceneHidingEnabled = HKFeatures::SceneHiding();
 		bool isHidden = sceneHidingEnabled && mgr_->IsSceneHidden(active->id, scene_name, current_aspect_key);
@@ -1000,28 +1086,39 @@ void WorkspacePanel::UpdateSceneList()
 			interactiveCheck->setObjectName("sceneInteractiveCheck");
 			interactiveCheck->setChecked(isInteractive);
 			interactiveCheck->setAccessibleName(QString("المشهد التفاعلي %1").arg(qname));
-			interactiveCheck->setToolTip(isInteractive
-				? "إلغاء ربط هذا المشهد بالوضع التفاعلي"
-				: "تعيين هذا المشهد تفاعليًا باستخدام المشهد الأساسي كبديل");
+			interactiveCheck->setToolTip(
+				isInteractive ? "إلغاء ربط هذا المشهد بالوضع التفاعلي"
+					      : "تعيين هذا المشهد تفاعليًا باستخدام المشهد الأساسي كبديل");
 			connect(interactiveCheck, &QCheckBox::toggled, this, [this, scene_name](bool checked) {
-				if (!mgr_) return;
+				if (!mgr_) {
+					return;
+				}
 				const OBSWorkspace *workspace = mgr_->GetActive();
-				if (!workspace) return;
+				if (!workspace) {
+					return;
+				}
 				if (checked) {
 					const std::string baseScene = mgr_->GetBaseScene(workspace->id);
 					if (baseScene.empty() || baseScene == scene_name) {
-						QMessageBox::warning(this, QString::fromUtf8("المشهد الأساسي"),
-							QString::fromUtf8("حدد المشهد الأساسي لبيئة العمل قبل تعيين المشاهد التفاعلية."));
+						QMessageBox::warning(
+							this, QString::fromUtf8("المشهد الأساسي"),
+							QString::fromUtf8(
+								"حدد المشهد الأساسي لبيئة العمل قبل تعيين المشاهد التفاعلية."));
 						UpdateSceneList();
 						return;
 					}
 
-					std::string triggerSource = mgr_->GetInteractiveSource(workspace->id, scene_name);
-					if (triggerSource.empty())
-						triggerSource = FindInteractiveTriggerSource(mgr_, *workspace, scene_name);
+					std::string triggerSource =
+						mgr_->GetInteractiveSource(workspace->id, scene_name);
 					if (triggerSource.empty()) {
-						QMessageBox::warning(this, QString::fromUtf8("المصدر التفاعلي"),
-							QString::fromUtf8("لا يوجد مصدر متغير ظاهر داخل هذا المشهد لربطه بالتفاعل."));
+						triggerSource =
+							FindInteractiveTriggerSource(mgr_, *workspace, scene_name);
+					}
+					if (triggerSource.empty()) {
+						QMessageBox::warning(
+							this, QString::fromUtf8("المصدر التفاعلي"),
+							QString::fromUtf8(
+								"لا يوجد مصدر متغير ظاهر داخل هذا المشهد لربطه بالتفاعل."));
 						UpdateSceneList();
 						return;
 					}
@@ -1029,16 +1126,19 @@ void WorkspacePanel::UpdateSceneList()
 					const std::string conflict = mgr_->FindConflictSceneForSource(
 						workspace->id, triggerSource, scene_name);
 					if (!conflict.empty()) {
-						QMessageBox::warning(this, QString::fromUtf8("المصدر التفاعلي"),
+						QMessageBox::warning(
+							this, QString::fromUtf8("المصدر التفاعلي"),
 							QString::fromUtf8("المصدر «%1» مرتبط مسبقًا بالمشهد «%2».")
-								.arg(QString::fromStdString(triggerSource), QString::fromStdString(conflict)));
+								.arg(QString::fromStdString(triggerSource),
+								     QString::fromStdString(conflict)));
 						UpdateSceneList();
 						return;
 					}
 
 					mgr_->SetInteractiveScene(workspace->id, scene_name, triggerSource, baseScene);
 					if (!mgr_->IsInteractiveScene(workspace->id, scene_name)) {
-						QMessageBox::warning(this, QString::fromUtf8("حفظ المشهد"),
+						QMessageBox::warning(
+							this, QString::fromUtf8("حفظ المشهد"),
 							QString::fromUtf8("تعذر حفظ إعداد المشهد التفاعلي."));
 					}
 					UpdateSmartDirectorConfig();
@@ -1050,7 +1150,7 @@ void WorkspacePanel::UpdateSceneList()
 						UpdateSmartDirectorConfig();
 					} else {
 						QMessageBox::warning(this, QString::fromUtf8("حفظ المشهد"),
-							QString::fromUtf8("تعذر حفظ تغيير دور المشهد."));
+								     QString::fromUtf8("تعذر حفظ تغيير دور المشهد."));
 					}
 				}
 				UpdateSceneList();
@@ -1061,16 +1161,19 @@ void WorkspacePanel::UpdateSceneList()
 		rowLayout->addStretch(1);
 
 		// Eye button to hide / unhide scene
-		auto *btnEye = new SceneActionButton(
-			isHidden ? ":/res/images/lucide/eye-off.svg" : ":/res/images/lucide/eye.svg",
-			isHidden ? "إظهار المشهد" : "إخفاء المشهد", rowWidget);
+		auto *btnEye = new SceneActionButton(isHidden ? ":/res/images/lucide/eye-off.svg"
+							      : ":/res/images/lucide/eye.svg",
+						     isHidden ? "إظهار المشهد" : "إخفاء المشهد", rowWidget);
 		btnEye->setObjectName("sceneVisibilityButton");
 		btnEye->setProperty("hidden", isHidden);
 
 		connect(btnEye, &QPushButton::clicked, this, [this, scene_name]() {
-			if (!mgr_ || !mgr_->GetActive()) return;
+			if (!mgr_ || !mgr_->GetActive()) {
+				return;
+			}
 			const OBSWorkspace *act = mgr_->GetActive();
-			std::string asp_key = OBSWorkspaceManager::GetAspectRatioKey(act->video.base_cx, act->video.base_cy);
+			std::string asp_key =
+				OBSWorkspaceManager::GetAspectRatioKey(act->video.base_cx, act->video.base_cy);
 			mgr_->ToggleSceneHidden(act->id, scene_name, asp_key);
 			mgr_->Save();
 			UpdateSceneList();
@@ -1102,8 +1205,9 @@ void WorkspacePanel::UpdateSceneList()
 	for (int i = 0; i < sceneList_->count(); ++i) {
 		QListWidgetItem *item = sceneList_->item(i);
 		QWidget *rowWidget = sceneList_->itemWidget(item);
-		if (!rowWidget)
+		if (!rowWidget) {
 			continue;
+		}
 
 		const bool selected = item == itemToSelect;
 		rowWidget->setProperty("selected", selected);
@@ -1126,11 +1230,13 @@ void WorkspacePanel::UpdateSceneList()
 
 void WorkspacePanel::OnWorkspaceSelected(const QString &id)
 {
-	if (!mgr_) return;
+	if (!mgr_) {
+		return;
+	}
 	OBSBasic::InstantSceneChangeScope instantSceneChange(main_);
 	if (const OBSWorkspace *current = mgr_->GetActive()) {
-		const std::string currentAspect = OBSWorkspaceManager::GetAspectRatioKey(current->video.base_cx,
-												 current->video.base_cy);
+		const std::string currentAspect =
+			OBSWorkspaceManager::GetAspectRatioKey(current->video.base_cx, current->video.base_cy);
 		CaptureCurrentSceneLayout(currentAspect);
 	}
 
@@ -1139,13 +1245,16 @@ void WorkspacePanel::OnWorkspaceSelected(const QString &id)
 		const OBSWorkspace *active = mgr_->GetActive();
 		if (active && main_) {
 			main_->ApplyWorkspaceVideo(*active);
-			std::string aspect_key = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
-			std::string logicalToActivate = active->active_scene.empty() ?
-				(!active->scenes.empty() ? active->scenes[0] : "") : active->active_scene;
+			std::string aspect_key =
+				OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
+			std::string logicalToActivate = active->active_scene.empty()
+								? (!active->scenes.empty() ? active->scenes[0] : "")
+								: active->active_scene;
 
 			if (!logicalToActivate.empty()) {
-				std::string backingName = GetOrCreateBackingScene(logicalToActivate, aspect_key, active->id,
-														   active->video.base_cx, active->video.base_cy);
+				std::string backingName = GetOrCreateBackingScene(logicalToActivate, aspect_key,
+										  active->id, active->video.base_cx,
+										  active->video.base_cy);
 				obs_source_t *sceneSrc = obs_get_source_by_name(backingName.c_str());
 				if (sceneSrc) {
 					obs_frontend_set_current_scene(sceneSrc);
@@ -1157,24 +1266,29 @@ void WorkspacePanel::OnWorkspaceSelected(const QString &id)
 		}
 		RefreshAll();
 		OBSSourceAutoRelease current = obs_frontend_get_current_scene();
-		if (current)
+		if (current) {
 			SmartDirector::Instance().SelectScene(GetLogicalSceneName(obs_source_get_name(current)));
+		}
 		emit workspaceChanged(id);
 	}
 }
 
 void WorkspacePanel::OnSceneClicked(QListWidgetItem *item)
 {
-	if (!item || updatingSelection_ || !mgr_) return;
+	if (!item || updatingSelection_ || !mgr_) {
+		return;
+	}
 
 	QString logicalName = item->data(Qt::UserRole).toString();
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active) return;
+	if (!active) {
+		return;
+	}
 
 	std::string aspect_key = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
 	CaptureCurrentSceneLayout(aspect_key);
 	std::string backingName = GetOrCreateBackingScene(logicalName.toStdString(), aspect_key, active->id,
-														   active->video.base_cx, active->video.base_cy);
+							  active->video.base_cx, active->video.base_cy);
 
 	obs_source_t *sceneSrc = obs_get_source_by_name(backingName.c_str());
 	if (sceneSrc) {
@@ -1191,16 +1305,25 @@ void WorkspacePanel::OnSceneClicked(QListWidgetItem *item)
 
 void WorkspacePanel::OnOBSSceneChanged()
 {
-	if (main_)
+	if (main_) {
 		main_->RefreshInteractiveSourceSelectors();
-	if (!mgr_ || updatingSceneContext_) return;
+	}
+	if (!mgr_ || updatingSceneContext_) {
+		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
-	if (!active) return;
+	if (!active) {
+		return;
+	}
 	OBSSourceAutoRelease current = obs_frontend_get_current_scene();
-	if (!current) return;
+	if (!current) {
+		return;
+	}
 	const std::string currentName = obs_source_get_name(current);
 	const std::string logicalName = GetLogicalSceneName(currentName);
-	if (std::find(active->scenes.begin(), active->scenes.end(), logicalName) == active->scenes.end()) return;
+	if (std::find(active->scenes.begin(), active->scenes.end(), logicalName) == active->scenes.end()) {
+		return;
+	}
 
 	QScopedValueRollback<bool> guard(updatingSceneContext_, true);
 	const std::string aspect = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
@@ -1208,9 +1331,11 @@ void WorkspacePanel::OnOBSSceneChanged()
 		logicalName, aspect, active->id, active->video.base_cx, active->video.base_cy);
 	if (currentName != expected) {
 		const std::string backing = GetOrCreateBackingScene(logicalName, aspect, active->id,
-			active->video.base_cx, active->video.base_cy);
+								    active->video.base_cx, active->video.base_cy);
 		OBSSourceAutoRelease target = obs_get_source_by_name(backing.c_str());
-		if (!target) return;
+		if (!target) {
+			return;
+		}
 		/* This is a correction, not something the user asked for, so do not fade. */
 		OBSBasic::InstantSceneChangeScope instantSceneChange(main_);
 		obs_frontend_set_current_scene(target);
@@ -1218,14 +1343,17 @@ void WorkspacePanel::OnOBSSceneChanged()
 	}
 	mgr_->SetActiveScene(active->id, logicalName);
 	mgr_->ApplySceneTextColors(active->id, logicalName);
-	if (main_)
+	if (main_) {
 		main_->FitTextItemsToSmartFrame();
+	}
 	UpdateSceneList();
 }
 
 void WorkspacePanel::OnAddScene()
 {
-	if (!main_) return;
+	if (!main_) {
+		return;
+	}
 
 	main_->on_actionAddScene_triggered();
 
@@ -1235,7 +1363,8 @@ void WorkspacePanel::OnAddScene()
 		std::string logicalName = GetLogicalSceneName(newObsName);
 
 		const OBSWorkspace *active = mgr_->GetActive();
-		std::string aspect_key = OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
+		std::string aspect_key =
+			OBSWorkspaceManager::GetAspectRatioKey(active->video.base_cx, active->video.base_cy);
 
 		obs_source_release(newCur);
 
@@ -1247,7 +1376,7 @@ void WorkspacePanel::OnAddScene()
 			ws->active_scene = logicalName;
 			mgr_->Save();
 			std::string backingName = GetOrCreateBackingScene(logicalName, aspect_key, active->id,
-															   active->video.base_cx, active->video.base_cy);
+									  active->video.base_cx, active->video.base_cy);
 			obs_source_t *backingScene = obs_get_source_by_name(backingName.c_str());
 			if (backingScene) {
 				obs_frontend_set_current_scene(backingScene);
@@ -1260,7 +1389,9 @@ void WorkspacePanel::OnAddScene()
 
 void WorkspacePanel::OnRemoveScene()
 {
-	if (!main_ || !sceneList_ || !sceneList_->currentItem()) return;
+	if (!main_ || !sceneList_ || !sceneList_->currentItem()) {
+		return;
+	}
 
 	QString logicalName = sceneList_->currentItem()->data(Qt::UserRole).toString();
 	std::string stdLogical = logicalName.toStdString();
@@ -1309,7 +1440,8 @@ void WorkspacePanel::OnRemoveScene()
 						replacement.clear();
 						for (const auto &candidate : scenes) {
 							if (candidate != it->first &&
-							    ws->interactive_scenes.find(candidate) == ws->interactive_scenes.end()) {
+							    ws->interactive_scenes.find(candidate) ==
+								    ws->interactive_scenes.end()) {
 								replacement = candidate;
 								break;
 							}
@@ -1335,14 +1467,17 @@ void WorkspacePanel::OnRemoveScene()
 
 void WorkspacePanel::OnReorderScene(int fromRow, int toRow)
 {
-	if (!mgr_ || !mgr_->GetActive() || fromRow == toRow) return;
+	if (!mgr_ || !mgr_->GetActive() || fromRow == toRow) {
+		return;
+	}
 
 	OBSWorkspace *ws = mgr_->GetById(mgr_->GetActive()->id);
-	if (!ws) return;
+	if (!ws) {
+		return;
+	}
 
 	auto &scenes = ws->scenes;
-	if (fromRow >= 0 && fromRow < (int)scenes.size() &&
-	    toRow >= 0 && toRow < (int)scenes.size()) {
+	if (fromRow >= 0 && fromRow < (int)scenes.size() && toRow >= 0 && toRow < (int)scenes.size()) {
 		std::string movingScene = scenes[fromRow];
 		scenes.erase(scenes.begin() + fromRow);
 		scenes.insert(scenes.begin() + toRow, movingScene);
@@ -1357,7 +1492,9 @@ void WorkspacePanel::OnReorderScene(int fromRow, int toRow)
 
 void WorkspacePanel::UpdateSmartDirectorConfig()
 {
-	if (!mgr_) return;
+	if (!mgr_) {
+		return;
+	}
 	const OBSWorkspace *active = mgr_->GetActive();
 	if (active) {
 		std::map<std::string, OBSInteractiveSceneConfig> eligibleScenes;
@@ -1375,16 +1512,16 @@ void WorkspacePanel::UpdateSmartDirectorConfig()
 
 void WorkspacePanel::OnDuplicateWorkspace()
 {
-	if (!mgr_ || !mgr_->GetActive()) return;
+	if (!mgr_ || !mgr_->GetActive()) {
+		return;
+	}
 
 	const OBSWorkspace *active = mgr_->GetActive();
 	QString currentName = QString::fromStdString(active->name);
 	bool ok = false;
 	QString newName = QInputDialog::getText(this, "تكرار بيئة العمل",
-		QString("أدخل اسماً للبيئة الجديدة المنسوخة من (%1):").arg(currentName),
-		QLineEdit::Normal,
-		currentName + " - نسخة",
-		&ok);
+						QString("أدخل اسماً للبيئة الجديدة المنسوخة من (%1):").arg(currentName),
+						QLineEdit::Normal, currentName + " - نسخة", &ok);
 
 	if (!ok || newName.trimmed().isEmpty()) {
 		return;
@@ -1395,7 +1532,7 @@ void WorkspacePanel::OnDuplicateWorkspace()
 		RefreshAll();
 		OnWorkspaceSelected(QString::fromStdString(newId));
 		QMessageBox::information(this, "تكرار البيئة",
-			QString("تم إنشاء بيئة العمل الجديدة بنجاح:\n%1").arg(newName.trimmed()));
+					 QString("تم إنشاء بيئة العمل الجديدة بنجاح:\n%1").arg(newName.trimmed()));
 	}
 }
 
